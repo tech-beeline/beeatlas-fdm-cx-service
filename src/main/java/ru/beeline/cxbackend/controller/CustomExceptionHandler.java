@@ -40,6 +40,15 @@ public class CustomExceptionHandler {
                 .body(ErrorMessageDto.builder().errorMessage(e.getMessage()).build());
     }
 
+    @ExceptionHandler(BadGatewayException.class)
+    public ResponseEntity<Object> handleException(BadGatewayException e) {
+        log.error(e.getMessage(), e);
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .header("content-type", MediaType.APPLICATION_JSON_VALUE)
+                .body(ErrorMessageDto.builder().errorMessage(e.getMessage()).build());
+    }
+
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Object> handleException(NotFoundException e) {
         log.error(e.getMessage());

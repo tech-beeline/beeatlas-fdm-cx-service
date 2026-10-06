@@ -23,6 +23,7 @@ import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.dto.*;
 import ru.beeline.cxbackend.dto.alerts.CjAlertsDto;
 import ru.beeline.cxbackend.dto.e2e.CjE2eDto;
+import ru.beeline.cxbackend.dto.owners.ErrorMessageDto;
 import ru.beeline.cxbackend.exception.ConflictException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.service.CJService;
@@ -135,12 +136,21 @@ public class CJController {
     }
 
     @ApiStandardErrors
+    @ApiErrorCodes({400, 401, 403, 404, 502, 500})
     @GetMapping("/api/cx/v2/product/cj/{id}")
-    @Operation(summary = "Получение CJ по id (v2)", description = "Возвращает полную CJ (v2) по идентификатору.")
+    @Operation(
+            summary = "Получение CJ по id (v2)",
+            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases."
+    )
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",
             content = @Content(schema = @Schema(implementation = CJFullDtoV3.class))
+    )
+    @ApiResponse(
+            responseCode = "502",
+            description = "Сервис product или project недоступен",
+            content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))
     )
     public CJFullDtoV3 getCJByIdV3(@PathVariable Long id) {
         return cjService.getFullDtoByIdV3(id);

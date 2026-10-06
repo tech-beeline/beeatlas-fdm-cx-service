@@ -58,6 +58,9 @@ public class CJService {
     @Autowired
     private UserClient userClient;
 
+    @Autowired
+    private BiStepImplementationsService biStepImplementationsService;
+
     @PostConstruct
     public void initModelMapperMapping() {
         modelMapper.typeMap(CJ.class, CJFullDtoV2.class)
@@ -449,7 +452,7 @@ public class CJService {
         UserShortDto authorDto = authorId == null ? null : usersById.get(authorId);
         UserShortDto businessOwnerDto = businessOwnerId == null ? null : usersById.get(businessOwnerId);
         List<UserShortDto> techOwnerDtos = techOwnerIds.stream()
-                .map(usersById::get) // может быть null (пользователь не найден) — по требованию оставляем null
+                .map(usersById::get)
                 .collect(Collectors.toList());
 
         CJFullDtoV3 cjFullDtoV3 = modelMapper.map(cj, CJFullDtoV3.class);
@@ -462,6 +465,7 @@ public class CJService {
                 .stream()
                 .map(link -> LinkDTO.builder().descr(link.getDescr()).url(link.getUrl()).build())
                 .collect(Collectors.toList()));
+        biStepImplementationsService.enrich(cjFullDtoV3);
         int biCount = cjFullDtoV3.getSteps() == null ? 0 : cjFullDtoV3.getSteps().stream()
                 .mapToInt(step -> step.getBi() == null ? 0 : step.getBi().size())
                 .sum();

@@ -246,6 +246,8 @@ public class BIMapper {
                     .type(biStep.getStepType().getName())
                     .relations(createRelations(biStep.getId()))
                     .orderTree(biStep.getOrderTree())
+                    .e2e(new ArrayList<>())
+                    .useCases(new ArrayList<>())
                     .build();
             result.add(build);
         });
