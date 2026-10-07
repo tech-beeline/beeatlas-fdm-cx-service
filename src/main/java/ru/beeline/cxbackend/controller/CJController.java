@@ -159,13 +159,12 @@ public class CJController {
     @GetMapping("/api/cx/v1/cj/e2e")
     @ApiStandardErrors
     @Operation(
-            summary = "CJ, связанные с e2e",
+            summary = "CJ, связанные с e2e и use case",
             description = "Возвращает дерево CJ → BI → bi_steps для Customer Journey, "
-                    + "связанных с e2e из fdm-products через bi_step.uid = e2e.bi_step_code. "
-                    + "У каждого шага — e2eCodes: список уникальных кодов e2e (сортировка без учёта регистра).")
+                    + "связанных с e2e и/или use case. У каждого шага — e2eCodes и useCases.")
     @ApiResponse(
             responseCode = "200",
-            description = "Список CJ с BI и шагами; у bi_step — непустой e2eCodes",
+            description = "Список CJ с BI и шагами; у bi_step — e2eCodes и useCases",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjE2eDto.class))))
     public ResponseEntity<List<CjE2eDto>> getCjLinkedToE2e() {
         return ResponseEntity.ok(cjE2eService.getCjLinkedToE2e());
