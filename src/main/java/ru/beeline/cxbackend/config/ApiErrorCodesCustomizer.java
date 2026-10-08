@@ -21,7 +21,7 @@ import ru.beeline.cxbackend.annotation.ApiErrorCodes;
 public class ApiErrorCodesCustomizer implements OperationCustomizer {
 
 
-    private static final int[] ALL_ERROR_CODES = {400, 401, 403, 404, 409, 422, 500, 503};
+    private static final int[] ALL_ERROR_CODES = {400, 401, 403, 404, 409, 422, 500, 502, 503};
 
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {
@@ -70,6 +70,7 @@ public class ApiErrorCodesCustomizer implements OperationCustomizer {
             case 409: return "Конфликт данных";
             case 422: return "Ошибка валидации";
             case 500: return "Внутренняя ошибка сервера";
+            case 502: return "Сервис product или project недоступен";
             case 503: return "Сервис недоступен";
             default:  return "Ошибка " + code;
         }

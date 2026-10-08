@@ -14,8 +14,10 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import ru.beeline.cxbackend.dto.GetProductsByIdsDTO;
 import ru.beeline.cxbackend.dto.ProductInterfaceDTO;
+import ru.beeline.cxbackend.dto.bistep.BiStepE2eGroupDto;
 import ru.beeline.cxbackend.dto.product.E2eCardDto;
 import ru.beeline.cxbackend.dto.product.ProductOperationByTcItemDto;
+import ru.beeline.cxbackend.exception.BadGatewayException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -121,6 +123,31 @@ public class ProductClient {
         } catch (Exception e) {
             log.error("Не удалось вызвать Product для e2e with-bi-step: {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Product service unavailable", e);
+        }
+    }
+
+    public List<BiStepE2eGroupDto> getE2eByBiStepCodes(List<String> biStepCodes) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            String url = productServerUrl + "/api/v1/e2e/by-bi-step-codes";
+            log.info("Запрос e2e by-bi-step-codes в Product: {}, codesCount={}", url, biStepCodes.size());
+            ResponseEntity<List<BiStepE2eGroupDto>> response = restTemplate.exchange(
+                    url,
+                    HttpMethod.POST,
+                    new HttpEntity<>(biStepCodes, headers),
+                    new ParameterizedTypeReference<>() {
+                    });
+            List<BiStepE2eGroupDto> body = response.getBody();
+            if (body == null) {
+                throw new BadGatewayException("Сервис product недоступен");
+            }
+            return body;
+        } catch (BadGatewayException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Ошибка Product при запросе e2e by-bi-step-codes: {}", e.getMessage());
+            throw new BadGatewayException("Сервис product недоступен", e);
         }
     }
 }
