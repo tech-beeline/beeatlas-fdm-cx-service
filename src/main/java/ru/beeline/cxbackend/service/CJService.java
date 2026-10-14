@@ -576,4 +576,9 @@ public class CJService {
         cj.setDashboardLink(dashboardLinkDTO.getDashboardLink());
         cjRepository.save(cj);
     }
+
+    @Transactional(readOnly = true)
+    public List<String> getAllTagNames() {
+        return cjTagRepository.findAllDistinctNames();
+    }
 }

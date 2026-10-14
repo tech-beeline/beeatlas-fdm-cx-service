@@ -118,6 +118,20 @@ public class CJController {
         return cjService.getAll(idProduct, sample, search, userId);
     }
 
+    @GetMapping("/api/cx/v1/cj/tags")
+    @ApiStandardErrors
+    @Operation(
+            summary = "Список всех тегов CJ",
+            description = "Возвращает дедуплицированный список названий тегов CJ (без повторений по name). "
+                    + "Фильтрация по тегам выполняется на стороне фронта.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список названий тегов CJ",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class))))
+    public ResponseEntity<List<String>> getAllCjTags() {
+        return ResponseEntity.ok(cjService.getAllTagNames());
+    }
+
     @GetMapping("/api/cx/v2/product/cj")
     @ApiStandardErrors
     @Operation(
