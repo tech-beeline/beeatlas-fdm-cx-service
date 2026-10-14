@@ -65,7 +65,6 @@ public class CJService {
     public void initModelMapperMapping() {
         modelMapper.typeMap(CJ.class, CJFullDtoV2.class)
                 .addMapping(CJ::getIdProductExt, CJFullDtoV2::setProductId);
-
         Converter<Set<CJTag>, List<String>> tagsListConverter = ctx -> {
             Set<CJTag> src = ctx.getSource();
             if (src == null) {
@@ -75,7 +74,6 @@ public class CJService {
                     .map(CJTag::getName)
                     .collect(Collectors.toList());
         };
-
         modelMapper.typeMap(CJ.class, CJFullDtoV2.class)
                 .addMappings(mapper -> mapper.using(tagsListConverter)
                         .map(CJ::getTags, CJFullDtoV2::setTags));
@@ -83,7 +81,6 @@ public class CJService {
         modelMapper.typeMap(CJ.class, CjResponseDtoV2.class)
                 .addMapping(CJ::getIdProductExt, CjResponseDtoV2::setIdProductExt)
                 .addMapping(CJ::getDashboardLink, CjResponseDtoV2::setDashboardLink);
-
         Converter<Set<CJTag>, Set<String>> tagsSetConverter = ctx -> {
             Set<CJTag> src = ctx.getSource();
             if (src == null) {
@@ -93,10 +90,12 @@ public class CJService {
                     .map(CJTag::getName)
                     .collect(Collectors.toSet());
         };
-
         modelMapper.typeMap(CJ.class, CjResponseDtoV2.class)
                 .addMappings(mapper -> mapper.using(tagsSetConverter)
                         .map(CJ::getTags, CjResponseDtoV2::setTags));
+        modelMapper.typeMap(CJ.class, CJFullDtoV3.class)
+                .addMappings(mapper -> mapper.using(tagsSetConverter)
+                        .map(CJ::getTags, CJFullDtoV3::setTags));
     }
 
     @Transactional
@@ -404,7 +403,6 @@ public class CJService {
         if (cj.getDeletedDate() != null) {
             throw new NotFoundException("CJ with id " + id + " does not exist");
         }
-
         Long authorId = cj.getAuthorId();
         Long businessOwnerId = cj.getIdBusinessOwner();
         List<Long> techOwnerIds = cjTechOwnerRepository.findAllByCj_Id(id).stream()
@@ -412,7 +410,6 @@ public class CJService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-
         List<Long> idsToFetch = new ArrayList<>();
         if (authorId != null) {
             idsToFetch.add(authorId);
@@ -422,7 +419,6 @@ public class CJService {
         }
         idsToFetch.addAll(techOwnerIds);
         idsToFetch = idsToFetch.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
-
         Map<Long, UserShortDto> usersById = new HashMap<>();
         if (!idsToFetch.isEmpty()) {
             log.info("getFullDtoByIdV3: загрузка пользователей, cjId={}, userIdsCount={}", id, idsToFetch.size());
@@ -448,7 +444,6 @@ public class CJService {
                 throw new AuthServiceException(msg, e);
             }
         }
-
         UserShortDto authorDto = authorId == null ? null : usersById.get(authorId);
         UserShortDto businessOwnerDto = businessOwnerId == null ? null : usersById.get(businessOwnerId);
         List<UserShortDto> techOwnerDtos = techOwnerIds.stream()

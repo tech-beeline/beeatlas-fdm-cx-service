@@ -140,18 +140,15 @@ public class CJController {
     @GetMapping("/api/cx/v2/product/cj/{id}")
     @Operation(
             summary = "Получение CJ по id (v2)",
-            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases."
-    )
+            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases.")
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",
-            content = @Content(schema = @Schema(implementation = CJFullDtoV3.class))
-    )
+            content = @Content(schema = @Schema(implementation = CJFullDtoV3.class)))
     @ApiResponse(
             responseCode = "502",
             description = "Сервис product или project недоступен",
-            content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))
-    )
+            content = @Content(schema = @Schema(implementation = ErrorMessageDto.class)))
     public CJFullDtoV3 getCJByIdV3(@PathVariable Long id) {
         return cjService.getFullDtoByIdV3(id);
     }
