@@ -15,6 +15,8 @@ import ru.beeline.cxbackend.dto.owners.ErrorMessageDto;
 import ru.beeline.cxbackend.exception.AuthServiceException;
 import ru.beeline.cxbackend.exception.*;
 
+import static ru.beeline.cxbackend.utils.Constant.INTERNAL_SERVER_ERROR_MESSAGE;
+
 @ControllerAdvice
 @Slf4j
 public class CustomExceptionHandler {
@@ -100,7 +102,7 @@ public class CustomExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .header("content-type", MediaType.APPLICATION_JSON_VALUE)
-                .body(ErrorMessageDto.builder().errorMessage(e.getMessage()).build());
+                .body(ErrorMessageDto.builder().errorMessage(e.getMessage() != null ? e.getMessage() : INTERNAL_SERVER_ERROR_MESSAGE).build());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

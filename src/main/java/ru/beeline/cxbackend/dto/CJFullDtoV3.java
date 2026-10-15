@@ -8,7 +8,9 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.sql.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static ru.beeline.cxbackend.utils.Constant.DATE_FORMAT;
 import static ru.beeline.cxbackend.utils.Constant.DATE_TIMEZONE;
@@ -50,7 +52,7 @@ public class CJFullDtoV3 {
 
     private Boolean bpmn;
 
-    private List<String> tags;
+    private Set<String> tags = new HashSet<>();
 
     private List<LinkDTO> link;
 }

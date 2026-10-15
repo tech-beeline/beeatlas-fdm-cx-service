@@ -118,6 +118,20 @@ public class CJController {
         return cjService.getAll(idProduct, sample, search, userId);
     }
 
+    @GetMapping("/api/cx/v1/cj/tags")
+    @ApiStandardErrors
+    @Operation(
+            summary = "Список всех тегов CJ",
+            description = "Возвращает дедуплицированный список названий тегов CJ (без повторений по name). "
+                    + "Фильтрация по тегам выполняется на стороне фронта.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список названий тегов CJ",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class))))
+    public ResponseEntity<List<String>> getAllCjTags() {
+        return ResponseEntity.ok(cjService.getAllTagNames());
+    }
+
     @GetMapping("/api/cx/v2/product/cj")
     @ApiStandardErrors
     @Operation(
@@ -140,18 +154,15 @@ public class CJController {
     @GetMapping("/api/cx/v2/product/cj/{id}")
     @Operation(
             summary = "Получение CJ по id (v2)",
-            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases."
-    )
+            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases.")
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",
-            content = @Content(schema = @Schema(implementation = CJFullDtoV3.class))
-    )
+            content = @Content(schema = @Schema(implementation = CJFullDtoV3.class)))
     @ApiResponse(
             responseCode = "502",
             description = "Сервис product или project недоступен",
-            content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))
-    )
+            content = @Content(schema = @Schema(implementation = ErrorMessageDto.class)))
     public CJFullDtoV3 getCJByIdV3(@PathVariable Long id) {
         return cjService.getFullDtoByIdV3(id);
     }
