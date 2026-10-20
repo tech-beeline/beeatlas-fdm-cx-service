@@ -37,6 +37,6 @@ public class CJStep {
     @JsonProperty("id_cj")
     private Long cjId;
 
-    @Column(name = "id_bpmn", length = 50, nullable = true)
+    @Column(name = "id_bpmn", nullable = true)
     private String idBpmn;
 }

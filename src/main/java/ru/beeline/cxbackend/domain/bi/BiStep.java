@@ -37,10 +37,10 @@ public class BiStep {
     @Column(name = "id_step_type", insertable = false, updatable = false)
     private Integer stepTypeId;
 
-    @Column(nullable = false, length = 50)
+    @Column(nullable = false)
     private String name;
 
-    @Column(name = "id_bpmn", length = 50, nullable = false)
+    @Column(name = "id_bpmn", nullable = false)
     private String bpmnId;
 
     @Column(name = "unique_ident", length = 50, nullable = false)
