@@ -117,7 +117,7 @@ public class BI {
     @Where(clause = "type_id = 3")
     private List<BILink> mockupLink;
 
-    @Column(name = "id_bpmn", length = 50, nullable = true)
+    @Column(name = "id_bpmn", nullable = true)
     private String idBpmn;
 
     public boolean checkFieldsForNull() {
