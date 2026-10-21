@@ -35,7 +35,12 @@ public interface BusinessInteractionRepository extends
 
     Optional<BI> findByIdAndDeletedDateIsNull(Long id);
 
-    BI findByIdBpmnAndDeletedDateIsNull(String id);
+    @Query(value = "SELECT DISTINCT bi.* FROM cx.business_iteraction bi " +
+            "JOIN cx.bi_in_cj_step bics ON bics.id_bi = bi.id " +
+            "JOIN cx.cj_steps cs ON cs.id = bics.id_cj_step " +
+            "WHERE bi.id_bpmn = :idBpmn AND bi.deleted_date IS NULL AND cs.id_cj = :cjId " +
+            "LIMIT 1", nativeQuery = true)
+    BI findFirstByIdBpmnAndCjIdAndDeletedDateIsNull(@Param("idBpmn") String idBpmn, @Param("cjId") Long cjId);
 
     BI findByUniqueIdentAndDeletedDateIsNull(String id);
 }
