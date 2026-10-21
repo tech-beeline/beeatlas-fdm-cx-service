@@ -325,7 +325,7 @@ public class CJimportFromBpmnService {
                     }
                 }
                 if ("subProcess".equals(bi.type)) {
-                    biOptional = biRepository.findByIdBpmnAndDeletedDateIsNull(bi.getId());
+                    biOptional = biRepository.findFirstByIdBpmnAndCjIdAndDeletedDateIsNull(bi.getId(), id);
                     if (biOptional == null) {
                         biOptional = saveSubProcess(bi, cj, userId);
                     }
@@ -395,8 +395,8 @@ public class CJimportFromBpmnService {
                     }
                     continue;
                 } else if ("subProcess".equals(bi.type)) {
-                    log.info("bi.type: subProcess. Поиск bi с id: {}", bi.getId());
-                    biOptional = biRepository.findByIdBpmnAndDeletedDateIsNull(bi.getId());
+                    log.info("bi.type: subProcess. Поиск bi с id: {}, cjId: {}", bi.getId(), id);
+                    biOptional = biRepository.findFirstByIdBpmnAndCjIdAndDeletedDateIsNull(bi.getId(), id);
                     log.info("Найден bi с bpmnId: {}", bi.getId());
                     if (biOptional == null) {
                         log.info("bi не найден сохранение нового bi");
