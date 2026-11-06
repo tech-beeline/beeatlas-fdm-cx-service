@@ -10,14 +10,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
+import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -26,6 +31,34 @@ import java.util.Set;
 public class CJCategoryService {
 
     private final CJCategoryRepository categoryRepository;
+
+    @Transactional(readOnly = true)
+    public List<CjCategoryTreeNodeDto> tree() {
+        List<CJCategory> categories = categoryRepository.findAll();
+        Map<Long, List<CJCategory>> childrenByParent = new HashMap<>();
+        List<CJCategory> roots = new ArrayList<>();
+        for (CJCategory category : categories) {
+            if (category.getParentId() == null) {
+                roots.add(category);
+            } else {
+                childrenByParent.computeIfAbsent(category.getParentId(), key -> new ArrayList<>()).add(category);
+            }
+        }
+        Comparator<CJCategory> byId = Comparator.comparing(CJCategory::getId);
+        roots.sort(byId);
+        childrenByParent.values().forEach(children -> children.sort(byId));
+        log.info("Дерево категорий CJ: всего={}, корней={}", categories.size(), roots.size());
+
+        Set<Long> visited = new HashSet<>();
+        List<CjCategoryTreeNodeDto> tree = new ArrayList<>();
+        for (CJCategory root : roots) {
+            CjCategoryTreeNodeDto node = toNode(root, childrenByParent, visited);
+            if (node != null) {
+                tree.add(node);
+            }
+        }
+        return tree;
+    }
 
     @Transactional
     public Long create(CjCategoryCreateRequestDto body) {
@@ -75,6 +108,22 @@ public class CJCategoryService {
         category.setParentId(parentId);
         categoryRepository.save(category);
         log.info("Категория CJ изменена: id={}, name={}, parentId={}", id, name, parentId);
+    }
+
+    private CjCategoryTreeNodeDto toNode(CJCategory category,
+                                         Map<Long, List<CJCategory>> childrenByParent,
+                                         Set<Long> visited) {
+        if (!visited.add(category.getId())) {
+            return null;
+        }
+        List<CjCategoryTreeNodeDto> children = new ArrayList<>();
+        for (CJCategory child : childrenByParent.getOrDefault(category.getId(), List.of())) {
+            CjCategoryTreeNodeDto node = toNode(child, childrenByParent, visited);
+            if (node != null) {
+                children.add(node);
+            }
+        }
+        return new CjCategoryTreeNodeDto(category.getId(), category.getName(), children);
     }
 
     private static String requireName(CjCategoryCreateRequestDto body) {

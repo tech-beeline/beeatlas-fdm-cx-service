@@ -8,18 +8,21 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
+import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
-import java.util.List;
-import java.util.Optional;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class CJCategoryServiceTest {
@@ -29,6 +32,41 @@ class CJCategoryServiceTest {
 
     @InjectMocks
     private CJCategoryService service;
+
+    @Test
+    void tree_buildsHierarchy() {
+        when(categoryRepository.findAll()).thenReturn(List.of(
+                category(2L, "Онбординг", 1L),
+                category(1L, "Продажи", null),
+                category(3L, "Шаг", 2L)
+        ));
+
+        List<CjCategoryTreeNodeDto> tree = service.tree();
+
+        assertThat(tree).hasSize(1);
+        assertThat(tree.get(0).getId()).isEqualTo(1L);
+        assertThat(tree.get(0).getName()).isEqualTo("Продажи");
+        assertThat(tree.get(0).getChildren()).extracting(CjCategoryTreeNodeDto::getId).containsExactly(2L);
+        assertThat(tree.get(0).getChildren().get(0).getChildren()).extracting(CjCategoryTreeNodeDto::getId).containsExactly(3L);
+        assertThat(tree.get(0).getChildren().get(0).getChildren().get(0).getChildren()).isEmpty();
+    }
+
+    @Test
+    void tree_empty() {
+        when(categoryRepository.findAll()).thenReturn(List.of());
+
+        assertThat(service.tree()).isEmpty();
+    }
+
+    @Test
+    void tree_rootsOrderedById() {
+        when(categoryRepository.findAll()).thenReturn(List.of(
+                category(3L, "Б", null),
+                category(1L, "А", null)
+        ));
+
+        assertThat(service.tree()).extracting(CjCategoryTreeNodeDto::getId).containsExactly(1L, 3L);
+    }
 
     @Test
     void create_rootCategory() {
