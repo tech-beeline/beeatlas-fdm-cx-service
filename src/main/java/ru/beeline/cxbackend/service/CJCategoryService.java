@@ -5,6 +5,7 @@
 package ru.beeline.cxbackend.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
@@ -13,6 +14,7 @@ import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CJCategoryService {
@@ -20,15 +22,10 @@ public class CJCategoryService {
     private final CJCategoryRepository categoryRepository;
 
     @Transactional
-    public Long create(String userId,
-                       String userRoles,
-                       String userPermission,
-                       String userProductIds,
-                       CjCategoryCreateRequestDto body) {
-        CxAdministratorAccess.require(userId, userRoles, userPermission, userProductIds);
-
+    public Long create(CjCategoryCreateRequestDto body) {
         String name = requireName(body);
         Long parentId = body.getParentId();
+        log.info("Создание категории CJ: name={}, parentId={}", name, parentId);
         if (parentId != null && !categoryRepository.existsById(parentId)) {
             throw new NotFoundException("Родительская категория с id = " + parentId + " не найдена");
         }
@@ -39,7 +36,9 @@ public class CJCategoryService {
         CJCategory category = new CJCategory();
         category.setName(name);
         category.setParentId(parentId);
-        return categoryRepository.save(category).getId();
+        Long id = categoryRepository.save(category).getId();
+        log.info("Категория CJ создана: id={}, name={}, parentId={}", id, name, parentId);
+        return id;
     }
 
     private static String requireName(CjCategoryCreateRequestDto body) {
