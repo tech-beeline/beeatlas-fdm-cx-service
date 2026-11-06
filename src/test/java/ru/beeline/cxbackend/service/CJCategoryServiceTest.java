@@ -8,16 +8,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
+import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CJCategoryServiceTest {
@@ -91,6 +93,143 @@ class CJCategoryServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Категория с названием 'Продажи' уже существует на этом уровне");
         verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_nameOnly_keepsParent() {
+        CJCategory category = category(5L, "Старое", 2L);
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category));
+        when(categoryRepository.existsByNameAndParentIdAndIdNot("Новое", 2L, 5L)).thenReturn(false);
+
+        service.update(5L, updateName("  Новое  "));
+
+        assertThat(category.getName()).isEqualTo("Новое");
+        assertThat(category.getParentId()).isEqualTo(2L);
+        verify(categoryRepository).save(category);
+    }
+
+    @Test
+    void update_parentOnly_keepsName() {
+        CJCategory category = category(5L, "Старое", 2L);
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category));
+        when(categoryRepository.findIdsByParentId(5L)).thenReturn(List.of());
+        when(categoryRepository.existsById(4L)).thenReturn(true);
+        when(categoryRepository.existsByNameAndParentIdAndIdNot("Старое", 4L, 5L)).thenReturn(false);
+
+        CjCategoryUpdateRequestDto body = new CjCategoryUpdateRequestDto();
+        body.setParentId(4L);
+        service.update(5L, body);
+
+        assertThat(category.getName()).isEqualTo("Старое");
+        assertThat(category.getParentId()).isEqualTo(4L);
+    }
+
+    @Test
+    void update_nullParent_keepsParent() {
+        CJCategory category = category(5L, "Старое", 2L);
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category));
+        when(categoryRepository.existsByNameAndParentIdAndIdNot("Новое", 2L, 5L)).thenReturn(false);
+
+        CjCategoryUpdateRequestDto body = new CjCategoryUpdateRequestDto();
+        body.setName("Новое");
+        body.setParentId(null);
+        service.update(5L, body);
+
+        assertThat(category.getName()).isEqualTo("Новое");
+        assertThat(category.getParentId()).isEqualTo(2L);
+    }
+
+    @Test
+    void update_missingCategory_returns404() {
+        when(categoryRepository.findById(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.update(9L, updateName("Новое")))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Категория с id = 9 не найдена");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_missingParent_returns404() {
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category(5L, "Старое", null)));
+        when(categoryRepository.findIdsByParentId(5L)).thenReturn(List.of());
+        when(categoryRepository.existsById(99L)).thenReturn(false);
+
+        CjCategoryUpdateRequestDto body = new CjCategoryUpdateRequestDto();
+        body.setParentId(99L);
+        assertThatThrownBy(() -> service.update(5L, body))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Родительская категория с id = 99 не найдена");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_selfParent_returns400() {
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category(5L, "Старое", null)));
+
+        CjCategoryUpdateRequestDto body = new CjCategoryUpdateRequestDto();
+        body.setParentId(5L);
+        assertThatThrownBy(() -> service.update(5L, body))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Категория не может быть родителем самой себя или своего потомка");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_descendantParent_returns400() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category(1L, "Корень", null)));
+        when(categoryRepository.findIdsByParentId(1L)).thenReturn(List.of(2L));
+        when(categoryRepository.findIdsByParentId(2L)).thenReturn(List.of(3L));
+
+        CjCategoryUpdateRequestDto body = new CjCategoryUpdateRequestDto();
+        body.setParentId(3L);
+        assertThatThrownBy(() -> service.update(1L, body))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Категория не может быть родителем самой себя или своего потомка");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_duplicateName_returns400() {
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category(5L, "Старое", 2L)));
+        when(categoryRepository.existsByNameAndParentIdAndIdNot("Продажи", 2L, 5L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.update(5L, updateName("Продажи")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Категория с названием 'Продажи' уже существует на этом уровне");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_blankName_returns400() {
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category(5L, "Старое", 2L)));
+
+        assertThatThrownBy(() -> service.update(5L, updateName("  ")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Название категории не передано");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void update_emptyBody_returns400() {
+        assertThatThrownBy(() -> service.update(5L, new CjCategoryUpdateRequestDto()))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Тело запроса не передано");
+        verify(categoryRepository, never()).save(any());
+    }
+
+    private static CJCategory category(Long id, String name, Long parentId) {
+        CJCategory category = new CJCategory();
+        category.setId(id);
+        category.setName(name);
+        category.setParentId(parentId);
+        return category;
+    }
+
+    private static CjCategoryUpdateRequestDto updateName(String name) {
+        CjCategoryUpdateRequestDto body = new CjCategoryUpdateRequestDto();
+        body.setName(name);
+        return body;
     }
 
     private static CjCategoryCreateRequestDto request(String name, Long parentId) {
