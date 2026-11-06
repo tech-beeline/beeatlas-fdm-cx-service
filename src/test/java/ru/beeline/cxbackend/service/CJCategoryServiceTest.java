@@ -12,6 +12,7 @@ import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
+import ru.beeline.cxbackend.repository.CJCategoryRelationRepository;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,9 @@ class CJCategoryServiceTest {
 
     @Mock
     private CJCategoryRepository categoryRepository;
+
+    @Mock
+    private CJCategoryRelationRepository relationRepository;
 
     @InjectMocks
     private CJCategoryService service;
@@ -254,6 +258,54 @@ class CJCategoryServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Тело запроса не передано");
         verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void delete_category() {
+        when(categoryRepository.existsById(5L)).thenReturn(true);
+        when(categoryRepository.findByParentIdOrderByIdAsc(5L)).thenReturn(List.of());
+        when(relationRepository.findCjIdsByCategoryId(5L)).thenReturn(List.of());
+
+        service.delete(5L);
+
+        verify(categoryRepository).deleteById(5L);
+    }
+
+    @Test
+    void delete_missingCategory_returns404() {
+        when(categoryRepository.existsById(9L)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.delete(9L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Категория с id = 9 не найдена");
+        verify(categoryRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void delete_withChildren_returns400() {
+        when(categoryRepository.existsById(5L)).thenReturn(true);
+        when(categoryRepository.findByParentIdOrderByIdAsc(5L)).thenReturn(List.of(
+                category(6L, "Онбординг", 5L),
+                category(7L, "Оплата", 5L)
+        ));
+
+        assertThatThrownBy(() -> service.delete(5L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Категория используется: есть дочерние категории (Онбординг, Оплата)");
+        verify(categoryRepository, never()).deleteById(any());
+        verify(relationRepository, never()).findCjIdsByCategoryId(any());
+    }
+
+    @Test
+    void delete_withLinkedCj_returns400() {
+        when(categoryRepository.existsById(5L)).thenReturn(true);
+        when(categoryRepository.findByParentIdOrderByIdAsc(5L)).thenReturn(List.of());
+        when(relationRepository.findCjIdsByCategoryId(5L)).thenReturn(List.of(10L, 12L));
+
+        assertThatThrownBy(() -> service.delete(5L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Категория используется: есть привязанные CJ (10, 12)");
+        verify(categoryRepository, never()).deleteById(any());
     }
 
     private static CJCategory category(Long id, String name, Long parentId) {

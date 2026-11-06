@@ -14,6 +14,7 @@ import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
+import ru.beeline.cxbackend.repository.CJCategoryRelationRepository;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
 import java.util.ArrayDeque;
@@ -24,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -31,6 +33,7 @@ import java.util.Set;
 public class CJCategoryService {
 
     private final CJCategoryRepository categoryRepository;
+    private final CJCategoryRelationRepository relationRepository;
 
     @Transactional(readOnly = true)
     public List<CjCategoryTreeNodeDto> tree() {
@@ -108,6 +111,28 @@ public class CJCategoryService {
         category.setParentId(parentId);
         categoryRepository.save(category);
         log.info("Категория CJ изменена: id={}, name={}, parentId={}", id, name, parentId);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        if (!categoryRepository.existsById(id)) {
+            throw new NotFoundException("Категория с id = " + id + " не найдена");
+        }
+        log.info("Удаление категории CJ: id={}", id);
+
+        List<CJCategory> children = categoryRepository.findByParentIdOrderByIdAsc(id);
+        if (children != null && !children.isEmpty()) {
+            String names = children.stream().map(CJCategory::getName).collect(Collectors.joining(", "));
+            throw new BadRequestException("Категория используется: есть дочерние категории (" + names + ")");
+        }
+        List<Long> cjIds = relationRepository.findCjIdsByCategoryId(id);
+        if (cjIds != null && !cjIds.isEmpty()) {
+            String ids = cjIds.stream().map(String::valueOf).collect(Collectors.joining(", "));
+            throw new BadRequestException("Категория используется: есть привязанные CJ (" + ids + ")");
+        }
+
+        categoryRepository.deleteById(id);
+        log.info("Категория CJ удалена: id={}", id);
     }
 
     private CjCategoryTreeNodeDto toNode(CJCategory category,

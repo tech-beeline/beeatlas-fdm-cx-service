@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,7 +36,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/cx/v1/references")
 @RequiredArgsConstructor
-@Tag(name = "CJ Categories", description = "Справочник категорий CJ. Просмотр дерева доступен всем авторизованным пользователям. Создание и изменение доступны администратору СХ и администратору.")
+@Tag(name = "CJ Categories", description = "Справочник категорий CJ. Просмотр дерева доступен всем авторизованным пользователям. Создание, изменение и удаление доступны администратору СХ и администратору.")
 public class CJCategoryController {
 
     private final CJCategoryService categoryService;
@@ -87,6 +88,20 @@ public class CJCategoryController {
             @PathVariable Long id,
             @RequestBody(required = false) CjCategoryUpdateRequestDto body) {
         categoryService.update(id, body);
+        return ResponseEntity.ok().build();
+    }
+
+    @CustomHeaders
+    @DeleteMapping(value = "/cj-category/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ApiStandardErrors
+    @ApiErrorCodes({400, 404})
+    @Operation(
+            summary = "Удаление категории CJ",
+            description = "Удаляет категорию, если у неё нет дочерних категорий и привязанных CJ. Доступ проверяет сервис авторизации."
+    )
+    @ApiResponse(responseCode = "200", description = "Категория удалена")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        categoryService.delete(id);
         return ResponseEntity.ok().build();
     }
 }
