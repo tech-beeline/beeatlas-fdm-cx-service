@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
+import ru.beeline.cxbackend.dto.CjCategoryDto;
 import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
@@ -36,6 +37,29 @@ class CJCategoryServiceTest {
 
     @InjectMocks
     private CJCategoryService service;
+
+    @Test
+    void list_returnsAllWithParent() {
+        when(categoryRepository.findAll()).thenReturn(List.of(
+                category(2L, "Онбординг", 1L),
+                category(1L, "Продажи", null)
+        ));
+
+        List<CjCategoryDto> categories = service.list();
+
+        assertThat(categories).extracting(CjCategoryDto::getId).containsExactly(1L, 2L);
+        assertThat(categories.get(0).getName()).isEqualTo("Продажи");
+        assertThat(categories.get(0).getParentId()).isNull();
+        assertThat(categories.get(1).getName()).isEqualTo("Онбординг");
+        assertThat(categories.get(1).getParentId()).isEqualTo(1L);
+    }
+
+    @Test
+    void list_empty() {
+        when(categoryRepository.findAll()).thenReturn(List.of());
+
+        assertThat(service.list()).isEmpty();
+    }
 
     @Test
     void tree_buildsHierarchy() {

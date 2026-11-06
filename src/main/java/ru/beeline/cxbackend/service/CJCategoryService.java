@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
+import ru.beeline.cxbackend.dto.CjCategoryDto;
 import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
@@ -34,6 +35,16 @@ public class CJCategoryService {
 
     private final CJCategoryRepository categoryRepository;
     private final CJCategoryRelationRepository relationRepository;
+
+    @Transactional(readOnly = true)
+    public List<CjCategoryDto> list() {
+        List<CJCategory> categories = new ArrayList<>(categoryRepository.findAll());
+        categories.sort(Comparator.comparing(CJCategory::getId));
+        log.info("Список категорий CJ: всего={}", categories.size());
+        return categories.stream()
+                .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
+                .collect(Collectors.toList());
+    }
 
     @Transactional(readOnly = true)
     public List<CjCategoryTreeNodeDto> tree() {
