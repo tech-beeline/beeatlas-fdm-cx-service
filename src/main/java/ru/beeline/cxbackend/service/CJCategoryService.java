@@ -10,9 +10,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
+import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
+
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -41,6 +47,36 @@ public class CJCategoryService {
         return id;
     }
 
+    @Transactional
+    public void update(Long id, CjCategoryUpdateRequestDto body) {
+        if (body == null || (body.getName() == null && body.getParentId() == null)) {
+            throw new BadRequestException("Тело запроса не передано");
+        }
+        CJCategory category = categoryRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Категория с id = " + id + " не найдена"));
+        log.info("Изменение категории CJ: id={}, name={}, parentId={}", id, body.getName(), body.getParentId());
+
+        String name = category.getName();
+        Long parentId = category.getParentId();
+        if (body.getName() != null) {
+            if (isBlank(body.getName())) {
+                throw new BadRequestException("Название категории не передано");
+            }
+            name = body.getName().trim();
+        }
+        if (body.getParentId() != null) {
+            parentId = resolveParentId(id, body.getParentId());
+        }
+        if (nameTakenByAnother(name, parentId, id)) {
+            throw new BadRequestException("Категория с названием '" + name + "' уже существует на этом уровне");
+        }
+
+        category.setName(name);
+        category.setParentId(parentId);
+        categoryRepository.save(category);
+        log.info("Категория CJ изменена: id={}, name={}, parentId={}", id, name, parentId);
+    }
+
     private static String requireName(CjCategoryCreateRequestDto body) {
         if (body == null || isBlank(body.getName())) {
             throw new BadRequestException("Название категории не передано");
@@ -48,11 +84,52 @@ public class CJCategoryService {
         return body.getName().trim();
     }
 
+    private Long resolveParentId(Long id, Long parentId) {
+        if (parentId == null) {
+            return null;
+        }
+        if (parentId.equals(id) || isDescendant(id, parentId)) {
+            throw new BadRequestException("Категория не может быть родителем самой себя или своего потомка");
+        }
+        if (!categoryRepository.existsById(parentId)) {
+            throw new NotFoundException("Родительская категория с id = " + parentId + " не найдена");
+        }
+        return parentId;
+    }
+
+    private boolean isDescendant(Long ancestorId, Long candidateId) {
+        Set<Long> visited = new HashSet<>();
+        ArrayDeque<Long> queue = new ArrayDeque<>(childIds(ancestorId));
+        while (!queue.isEmpty()) {
+            Long current = queue.removeFirst();
+            if (!visited.add(current)) {
+                continue;
+            }
+            if (current.equals(candidateId)) {
+                return true;
+            }
+            queue.addAll(childIds(current));
+        }
+        return false;
+    }
+
+    private List<Long> childIds(Long parentId) {
+        List<Long> ids = categoryRepository.findIdsByParentId(parentId);
+        return ids == null ? List.of() : ids;
+    }
+
     private boolean nameExistsOnLevel(String name, Long parentId) {
         if (parentId == null) {
             return categoryRepository.existsByNameAndParentIdIsNull(name);
         }
         return categoryRepository.existsByNameAndParentId(name, parentId);
+    }
+
+    private boolean nameTakenByAnother(String name, Long parentId, Long id) {
+        if (parentId == null) {
+            return categoryRepository.existsByNameAndParentIdIsNullAndIdNot(name, id);
+        }
+        return categoryRepository.existsByNameAndParentIdAndIdNot(name, parentId, id);
     }
 
     private static boolean isBlank(String value) {
