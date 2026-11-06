@@ -25,4 +25,6 @@ public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
 
     @Query("select c.id from CJCategory c where c.parentId = :parentId")
     List<Long> findIdsByParentId(@Param("parentId") Long parentId);
+
+    List<CJCategory> findByParentIdOrderByIdAsc(Long parentId);
 }
