@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +26,7 @@ import ru.beeline.cxbackend.annotation.ApiStandardErrors;
 import ru.beeline.cxbackend.annotation.CustomHeaders;
 import ru.beeline.cxbackend.dto.CjCategoryCreateRequestDto;
 import ru.beeline.cxbackend.dto.CjCategoryCreateResponseDto;
+import ru.beeline.cxbackend.dto.CjCategoryDto;
 import ru.beeline.cxbackend.dto.CjCategoryTreeNodeDto;
 import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.service.CJCategoryService;
@@ -36,12 +36,27 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/cx/v1/references")
 @RequiredArgsConstructor
-@Tag(name = "CJ Categories", description = "Справочник категорий CJ. Просмотр дерева доступен всем авторизованным пользователям. Создание, изменение и удаление доступны администратору СХ и администратору.")
+@Tag(name = "CJ Categories", description = "Справочник категорий CJ. Просмотр списка и дерева доступен всем авторизованным пользователям. Создание, изменение и удаление доступны администратору СХ и администратору.")
 public class CJCategoryController {
 
     private final CJCategoryService categoryService;
 
-    @GetMapping(value = "/cj-category/tree", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping("/cj-category")
+    @ApiStandardErrors
+    @Operation(
+            summary = "Список категорий CJ",
+            description = "Возвращает все категории плоским списком с parentId. Доступен всем авторизованным пользователям."
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список категорий",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjCategoryDto.class)))
+    )
+    public ResponseEntity<List<CjCategoryDto>> list() {
+        return ResponseEntity.ok(categoryService.list());
+    }
+
+    @GetMapping("/cj-category/tree")
     @ApiStandardErrors
     @Operation(
             summary = "Дерево категорий CJ",
@@ -57,7 +72,7 @@ public class CJCategoryController {
     }
 
     @CustomHeaders
-    @PostMapping(value = "/cj-category", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping("/cj-category")
     @ApiStandardErrors
     @ApiErrorCodes({400, 404})
     @Operation(
@@ -76,7 +91,7 @@ public class CJCategoryController {
     }
 
     @CustomHeaders
-    @PatchMapping(value = "/cj-category/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PatchMapping("/cj-category/{id}")
     @ApiStandardErrors
     @ApiErrorCodes({400, 404})
     @Operation(
@@ -92,7 +107,7 @@ public class CJCategoryController {
     }
 
     @CustomHeaders
-    @DeleteMapping(value = "/cj-category/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @DeleteMapping("/cj-category/{id}")
     @ApiStandardErrors
     @ApiErrorCodes({400, 404})
     @Operation(
