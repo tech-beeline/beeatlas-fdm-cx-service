@@ -57,6 +57,8 @@ public interface CJRepository extends JpaRepository<CJ, Long> {
 
     List<CJ> findAllByNameContainsIgnoreCase(String search);
 
+    List<CJ> findAllByUniqueIdentContainsIgnoreCase(String uniqueIdent);
+
     List<CJ> findAllByNameContainsIgnoreCaseAndIdProductExtNotIn(String search, List<Long> idProducts);
 
     List<CJ> findAllByIdIn(List<Long> ids);

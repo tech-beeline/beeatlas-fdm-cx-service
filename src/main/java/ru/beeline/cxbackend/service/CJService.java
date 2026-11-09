@@ -563,6 +563,94 @@ public class CJService {
                 .collect(Collectors.toList());
     }
 
+    public CjPageDto getAllv3(Long idProduct, String sample, String search, String limitRaw, String offsetRaw) {
+        Integer limit = parseLimit(limitRaw);
+        int offset = parseOffset(offsetRaw);
+        List<CJ> selected = selectV3(idProduct, sample, search);
+        List<CJ> page = slice(selected, limit, offset);
+        List<CjResponseDtoV2> items = page.stream()
+                .map(cj -> modelMapper.map(cj, CjResponseDtoV2.class))
+                .collect(Collectors.toList());
+        return new CjPageDto(selected.size(), items);
+    }
+
+    private List<CJ> selectV3(Long idProduct, String sample, String search) {
+        List<CJ> found = findByNameOrUniqueIdent(search);
+        if ("PUBLIC".equals(sample)) {
+            found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
+        } else if ("DRAFT".equals(sample)) {
+            found = found.stream().filter(CJ::isBDraft).collect(Collectors.toList());
+        }
+        return found.stream()
+                .filter(cj -> idProduct == null || Objects.equals(cj.getIdProductExt(), idProduct))
+                .filter(cj -> cj.getDeletedDate() == null)
+                .sorted(Comparator.comparing(CJ::getId).reversed())
+                .collect(Collectors.toList());
+    }
+
+    private List<CJ> findByNameOrUniqueIdent(String search) {
+        String value = search == null ? "" : search;
+        if (value.isEmpty()) {
+            return new ArrayList<>(cjRepository.findAllByNameContainsIgnoreCase(value));
+        }
+        Map<Long, CJ> byId = new LinkedHashMap<>();
+        for (CJ cj : cjRepository.findAllByNameContainsIgnoreCase(value)) {
+            if (cj.getId() != null) {
+                byId.put(cj.getId(), cj);
+            }
+        }
+        for (CJ cj : cjRepository.findAllByUniqueIdentContainsIgnoreCase(value)) {
+            if (cj.getId() != null) {
+                byId.putIfAbsent(cj.getId(), cj);
+            }
+        }
+        return new ArrayList<>(byId.values());
+    }
+
+    private List<CJ> slice(List<CJ> selected, Integer limit, int offset) {
+        if (offset >= selected.size()) {
+            return List.of();
+        }
+        int to = limit == null
+                ? selected.size()
+                : (int) Math.min(selected.size(), (long) offset + limit);
+        return new ArrayList<>(selected.subList(offset, to));
+    }
+
+    private Integer parseLimit(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        int value = parseWholeNumber(raw, "limit должен быть целым числом от 1");
+        if (value < 1) {
+            throw new BadRequestException("limit должен быть целым числом от 1");
+        }
+        return value;
+    }
+
+    private int parseOffset(String raw) {
+        if (raw == null) {
+            return 0;
+        }
+        int value = parseWholeNumber(raw, "offset должен быть целым числом от 0");
+        if (value < 0) {
+            throw new BadRequestException("offset должен быть целым числом от 0");
+        }
+        return value;
+    }
+
+    private int parseWholeNumber(String raw, String message) {
+        String value = raw.trim();
+        if (!value.matches("[+-]?\\d+")) {
+            throw new BadRequestException(message);
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new BadRequestException(message);
+        }
+    }
+
     private boolean isCjHaveDraftBI(CJ cj) {
         return cjStepRepository.countByBiIdAndDraft(cj.getId()) > 0L;
     }

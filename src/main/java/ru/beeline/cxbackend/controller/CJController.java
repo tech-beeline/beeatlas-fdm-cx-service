@@ -149,6 +149,26 @@ public class CJController {
         return cjService.getAllv2(idProduct, sample, search);
     }
 
+    @GetMapping("/api/cx/v3/product/cj")
+    @ApiStandardErrors
+    @ApiErrorCodes({400})
+    @Operation(
+            summary = "Список CJ (v3)",
+            description = "Список CJ с пагинацией. Сначала применяются фильтры, затем срез."
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Срез списка CJ и общее число отобранных",
+            content = @Content(schema = @Schema(implementation = CjPageDto.class))
+    )
+    public CjPageDto getCJv3(@RequestParam(name = "product-id", required = false) Long idProduct,
+                             @RequestParam(required = false, defaultValue = "ALL") String sample,
+                             @RequestParam(required = false, defaultValue = "") String search,
+                             @RequestParam(required = false) String limit,
+                             @RequestParam(required = false) String offset) {
+        return cjService.getAllv3(idProduct, sample, search, limit, offset);
+    }
+
     @ApiStandardErrors
     @ApiErrorCodes({400, 401, 403, 404, 502, 500})
     @GetMapping("/api/cx/v2/product/cj/{id}")
