@@ -162,7 +162,7 @@ public class CJCategoryService {
         return new CjCategoryTreeNodeDto(category.getId(), category.getName(), children);
     }
 
-    private static String requireName(CjCategoryCreateRequestDto body) {
+    private String requireName(CjCategoryCreateRequestDto body) {
         if (body == null || isBlank(body.getName())) {
             throw new BadRequestException("Название категории не передано");
         }
@@ -217,7 +217,7 @@ public class CJCategoryService {
         return categoryRepository.existsByNameAndParentIdAndIdNot(name, parentId, id);
     }
 
-    private static boolean isBlank(String value) {
+    private boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
     }
 }
