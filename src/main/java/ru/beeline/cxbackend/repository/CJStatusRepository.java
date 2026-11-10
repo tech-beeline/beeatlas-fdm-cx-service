@@ -15,7 +15,7 @@ public interface CJStatusRepository extends JpaRepository<CJStatus, Long> {
 
     List<CJStatus> findAllByOrderByIdAsc();
 
-    boolean existsByCode(String code);
+    boolean existsByCodeIgnoreCase(String code);
 
-    boolean existsByName(String name);
+    boolean existsByNameIgnoreCase(String name);
 }

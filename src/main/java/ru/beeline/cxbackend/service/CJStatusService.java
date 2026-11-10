@@ -24,6 +24,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CJStatusService {
 
+    private static final int MAX_CODE_LENGTH = 50;
+    private static final int MAX_NAME_LENGTH = 100;
+
     private final CJStatusRepository statusRepository;
     private final CJRepository cjRepository;
 
@@ -41,10 +44,10 @@ public class CJStatusService {
         String name = requireName(body);
         String code = requireCode(body);
         log.info("Создание статуса CJ: code={}, name={}", code, name);
-        if (statusRepository.existsByCode(code)) {
+        if (statusRepository.existsByCodeIgnoreCase(code)) {
             throw new BadRequestException("Значение с кодом '" + code + "' уже существует в справочнике");
         }
-        if (statusRepository.existsByName(name)) {
+        if (statusRepository.existsByNameIgnoreCase(name)) {
             throw new BadRequestException("Значение с названием '" + name + "' уже существует в справочнике");
         }
 
@@ -75,14 +78,22 @@ public class CJStatusService {
         if (body == null || isBlank(body.getName())) {
             throw new BadRequestException("Название значения не передано");
         }
-        return body.getName().trim();
+        String name = body.getName().trim();
+        if (name.length() > MAX_NAME_LENGTH) {
+            throw new BadRequestException("Название значения длиннее 100 символов");
+        }
+        return name;
     }
 
     private String requireCode(CjStatusCreateRequestDto body) {
         if (body == null || isBlank(body.getCode())) {
             throw new BadRequestException("Код значения не передан");
         }
-        return body.getCode().trim();
+        String code = body.getCode().trim();
+        if (code.length() > MAX_CODE_LENGTH) {
+            throw new BadRequestException("Код значения длиннее 50 символов");
+        }
+        return code;
     }
 
     private boolean isBlank(String value) {

@@ -15,7 +15,7 @@ public interface CJTypeRepository extends JpaRepository<CJType, Long> {
 
     List<CJType> findAllByOrderByIdAsc();
 
-    boolean existsByCode(String code);
+    boolean existsByCodeIgnoreCase(String code);
 
-    boolean existsByName(String name);
+    boolean existsByNameIgnoreCase(String name);
 }

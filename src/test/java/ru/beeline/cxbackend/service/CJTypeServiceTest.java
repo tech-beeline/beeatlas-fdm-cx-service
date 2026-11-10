@@ -60,8 +60,8 @@ class CJTypeServiceTest {
 
     @Test
     void create_type() {
-        when(typeRepository.existsByCode("custom")).thenReturn(false);
-        when(typeRepository.existsByName("Свой")).thenReturn(false);
+        when(typeRepository.existsByCodeIgnoreCase("custom")).thenReturn(false);
+        when(typeRepository.existsByNameIgnoreCase("Свой")).thenReturn(false);
         when(typeRepository.save(any())).thenAnswer(invocation -> {
             CJType type = invocation.getArgument(0);
             type.setId(5L);
@@ -94,8 +94,24 @@ class CJTypeServiceTest {
     }
 
     @Test
+    void create_codeLongerThan50_returns400() {
+        assertThatThrownBy(() -> service.create(request("len_check", "c".repeat(51))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Код значения длиннее 50 символов");
+        verify(typeRepository, never()).save(any());
+    }
+
+    @Test
+    void create_nameLongerThan100_returns400() {
+        assertThatThrownBy(() -> service.create(request("n".repeat(101), "len_check")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Название значения длиннее 100 символов");
+        verify(typeRepository, never()).save(any());
+    }
+
+    @Test
     void create_duplicateCode_returns400() {
-        when(typeRepository.existsByCode("informational")).thenReturn(true);
+        when(typeRepository.existsByCodeIgnoreCase("informational")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(request("Новое", "informational")))
                 .isInstanceOf(BadRequestException.class)
@@ -104,13 +120,34 @@ class CJTypeServiceTest {
     }
 
     @Test
+    void create_duplicateCodeIgnoreCase_returns400() {
+        when(typeRepository.existsByCodeIgnoreCase("INFORMATIONAL")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(request("case_dup", "INFORMATIONAL")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Значение с кодом 'INFORMATIONAL' уже существует в справочнике");
+        verify(typeRepository, never()).save(any());
+    }
+
+    @Test
     void create_duplicateName_returns400() {
-        when(typeRepository.existsByCode("custom")).thenReturn(false);
-        when(typeRepository.existsByName("Информационный")).thenReturn(true);
+        when(typeRepository.existsByCodeIgnoreCase("custom")).thenReturn(false);
+        when(typeRepository.existsByNameIgnoreCase("Информационный")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(request("Информационный", "custom")))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Значение с названием 'Информационный' уже существует в справочнике");
+        verify(typeRepository, never()).save(any());
+    }
+
+    @Test
+    void create_duplicateNameIgnoreCase_returns400() {
+        when(typeRepository.existsByCodeIgnoreCase("custom")).thenReturn(false);
+        when(typeRepository.existsByNameIgnoreCase("информационный")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(request("информационный", "custom")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Значение с названием 'информационный' уже существует в справочнике");
         verify(typeRepository, never()).save(any());
     }
 
