@@ -6,6 +6,7 @@ package ru.beeline.cxbackend.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.repository.projection.CjAlertsFlatRow;
@@ -68,4 +69,10 @@ public interface CJRepository extends JpaRepository<CJ, Long> {
     Optional<CJ> findByIdAndDeletedDateIsNull(Long id);
 
     CJ findByName(String name);
+
+    @Query(value = "select id from cx.cj where id_cj_type = :typeId order by id", nativeQuery = true)
+    List<Long> findIdsByCjTypeId(@Param("typeId") Long typeId);
+
+    @Query(value = "select id from cx.cj where id_cj_status = :statusId order by id", nativeQuery = true)
+    List<Long> findIdsByCjStatusId(@Param("statusId") Long statusId);
 }
