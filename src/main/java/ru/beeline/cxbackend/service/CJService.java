@@ -47,6 +47,9 @@ public class CJService {
     private CJTagRepository cjTagRepository;
 
     @Autowired
+    private CJCategoryRelationRepository cjCategoryRelationRepository;
+
+    @Autowired
     private CJTechOwnerRepository cjTechOwnerRepository;
 
     @Autowired
@@ -563,10 +566,19 @@ public class CJService {
                 .collect(Collectors.toList());
     }
 
-    public CjPageDto getAllv3(Long idProduct, String sample, String search, String limitRaw, String offsetRaw) {
+    @Transactional(readOnly = true)
+    public CjPageDto getAllv3(Long idProduct,
+                              String sample,
+                              String search,
+                              Boolean bpmn,
+                              Boolean hasDashboard,
+                              List<String> tags,
+                              List<Long> categories,
+                              String limitRaw,
+                              String offsetRaw) {
         Integer limit = parseLimit(limitRaw);
         int offset = parseOffset(offsetRaw);
-        List<CJ> selected = selectV3(idProduct, sample, search);
+        List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories);
         List<CJ> page = slice(selected, limit, offset);
         List<CjResponseDtoV2> items = page.stream()
                 .map(cj -> modelMapper.map(cj, CjResponseDtoV2.class))
@@ -574,18 +586,82 @@ public class CJService {
         return new CjPageDto(selected.size(), items);
     }
 
-    private List<CJ> selectV3(Long idProduct, String sample, String search) {
+    private List<CJ> selectV3(Long idProduct,
+                              String sample,
+                              String search,
+                              Boolean bpmn,
+                              Boolean hasDashboard,
+                              List<String> tags,
+                              List<Long> categories) {
         List<CJ> found = findByNameOrUniqueIdent(search);
         if ("PUBLIC".equals(sample)) {
             found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
         } else if ("DRAFT".equals(sample)) {
             found = found.stream().filter(CJ::isBDraft).collect(Collectors.toList());
         }
+        Set<String> tagFilter = normalizeTagFilter(tags);
+        Set<Long> categoryCjIds = resolveCategoryCjIds(categories);
         return found.stream()
                 .filter(cj -> idProduct == null || Objects.equals(cj.getIdProductExt(), idProduct))
                 .filter(cj -> cj.getDeletedDate() == null)
+                .filter(cj -> matchesBpmn(cj, bpmn))
+                .filter(cj -> matchesHasDashboard(cj, hasDashboard))
+                .filter(cj -> matchesTags(cj, tagFilter))
+                .filter(cj -> matchesCategories(cj, categoryCjIds))
                 .sorted(Comparator.comparing(CJ::getId).reversed())
                 .collect(Collectors.toList());
+    }
+
+    private static Set<String> normalizeTagFilter(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return Set.of();
+        }
+        return tags.stream()
+                .filter(Objects::nonNull)
+                .filter(tag -> !tag.isEmpty())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private Set<Long> resolveCategoryCjIds(List<Long> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return null;
+        }
+        return new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(categories));
+    }
+
+    private static boolean matchesBpmn(CJ cj, Boolean bpmn) {
+        if (bpmn == null) {
+            return true;
+        }
+        return bpmn.equals(Boolean.TRUE.equals(cj.getBpmn()));
+    }
+
+    private static boolean matchesHasDashboard(CJ cj, Boolean hasDashboard) {
+        if (!Boolean.TRUE.equals(hasDashboard)) {
+            return true;
+        }
+        String link = cj.getDashboardLink();
+        return link != null && !link.isBlank();
+    }
+
+    private static boolean matchesTags(CJ cj, Set<String> tagFilter) {
+        if (tagFilter.isEmpty()) {
+            return true;
+        }
+        Set<CJTag> cjTags = cj.getTags();
+        if (cjTags == null || cjTags.isEmpty()) {
+            return false;
+        }
+        return cjTags.stream()
+                .map(CJTag::getName)
+                .anyMatch(tagFilter::contains);
+    }
+
+    private static boolean matchesCategories(CJ cj, Set<Long> categoryCjIds) {
+        if (categoryCjIds == null) {
+            return true;
+        }
+        return cj.getId() != null && categoryCjIds.contains(cj.getId());
     }
 
     private List<CJ> findByNameOrUniqueIdent(String search) {

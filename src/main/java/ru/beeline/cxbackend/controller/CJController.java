@@ -154,7 +154,10 @@ public class CJController {
     @ApiErrorCodes({400})
     @Operation(
             summary = "Список CJ (v3)",
-            description = "Список CJ с пагинацией. Сначала применяются фильтры, затем срез."
+            description = "Список CJ с пагинацией. Сначала применяются фильтры (И), затем срез. "
+                    + "bpmn=true — только BPMN; bpmn=false — только BEEATLAS; без параметра — все. "
+                    + "hasDashboard=true — только с непустым dashboardLink. "
+                    + "tags — ИЛИ по точным именам тегов; categories — ИЛИ по id категорий."
     )
     @ApiResponse(
             responseCode = "200",
@@ -164,9 +167,13 @@ public class CJController {
     public CjPageDto getCJv3(@RequestParam(name = "product-id", required = false) Long idProduct,
                              @RequestParam(required = false, defaultValue = "ALL") String sample,
                              @RequestParam(required = false, defaultValue = "") String search,
+                             @RequestParam(required = false) Boolean bpmn,
+                             @RequestParam(required = false) Boolean hasDashboard,
+                             @RequestParam(required = false) List<String> tags,
+                             @RequestParam(required = false) List<Long> categories,
                              @RequestParam(required = false) String limit,
                              @RequestParam(required = false) String offset) {
-        return cjService.getAllv3(idProduct, sample, search, limit, offset);
+        return cjService.getAllv3(idProduct, sample, search, bpmn, hasDashboard, tags, categories, limit, offset);
     }
 
     @ApiStandardErrors
