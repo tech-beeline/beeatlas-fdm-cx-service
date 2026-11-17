@@ -16,9 +16,11 @@ import ru.beeline.cxbackend.domain.bi.BI;
 import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJStep;
 import ru.beeline.cxbackend.domain.cj.CJTag;
 import ru.beeline.cxbackend.domain.cj.CJTechOwner;
+import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.*;
 import ru.beeline.cxbackend.exception.*;
 import ru.beeline.cxbackend.mapper.BIMapper;
@@ -579,9 +581,38 @@ public class CJService {
         List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories);
         List<CJ> page = slice(selected, limit, offset);
         List<CjResponseDtoV2> items = page.stream()
-                .map(cj -> modelMapper.map(cj, CjResponseDtoV2.class))
+                .map(this::toListItemV2)
                 .collect(Collectors.toList());
         return new CjPageDto(selected.size(), items);
+    }
+
+    private CjResponseDtoV2 toListItemV2(CJ cj) {
+        CjResponseDtoV2 dto = modelMapper.map(cj, CjResponseDtoV2.class);
+        dto.setCjType(toCjTypeDto(cj.getCjType()));
+        dto.setCjStatus(toCjStatusDto(cj.getCjStatus()));
+        if (cj.getDateStartPlan() != null) {
+            dto.setDateStartPlan(new java.sql.Date(cj.getDateStartPlan().getTime()));
+        }
+        if (cj.getDateEndPlan() != null) {
+            dto.setDateEndPlan(new java.sql.Date(cj.getDateEndPlan().getTime()));
+        }
+        dto.setUserStory(cj.getUserStory());
+        dto.setCategories(loadCategories(cj.getId()));
+        return dto;
+    }
+
+    private static CjTypeDto toCjTypeDto(CJType type) {
+        if (type == null) {
+            return null;
+        }
+        return new CjTypeDto(type.getId(), type.getCode(), type.getName());
+    }
+
+    private static CjStatusDto toCjStatusDto(CJStatus status) {
+        if (status == null) {
+            return null;
+        }
+        return new CjStatusDto(status.getId(), status.getCode(), status.getName());
     }
 
     private List<CJ> selectV3(Long idProduct, String sample, String search, Boolean bpmn,
@@ -619,7 +650,34 @@ public class CJService {
         if (categories == null || categories.isEmpty()) {
             return null;
         }
-        return new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(categories));
+        Set<Long> expanded = expandCategorySubtree(categories);
+        if (expanded.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(expanded));
+    }
+
+    private Set<Long> expandCategorySubtree(List<Long> categoryIds) {
+        Set<Long> expanded = new LinkedHashSet<>();
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        for (Long id : categoryIds) {
+            if (id != null && expanded.add(id)) {
+                queue.add(id);
+            }
+        }
+        while (!queue.isEmpty()) {
+            Long parentId = queue.poll();
+            List<Long> children = cjCategoryRepository.findIdsByParentId(parentId);
+            if (children == null) {
+                continue;
+            }
+            for (Long childId : children) {
+                if (childId != null && expanded.add(childId)) {
+                    queue.add(childId);
+                }
+            }
+        }
+        return expanded;
     }
 
     private List<CjCategoryDto> loadCategories(Long cjId) {

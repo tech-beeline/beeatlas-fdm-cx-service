@@ -8,13 +8,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import ru.beeline.cxbackend.domain.cj.CJ;
+import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJTag;
+import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.CjPageDto;
 import ru.beeline.cxbackend.dto.CjResponseDtoV2;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.repository.CJCategoryRelationRepository;
+import ru.beeline.cxbackend.repository.CJCategoryRepository;
 import ru.beeline.cxbackend.repository.CJRepository;
 
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +28,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -37,6 +44,9 @@ class CJServiceGetAllV3Test {
 
     @Mock
     private CJCategoryRelationRepository cjCategoryRelationRepository;
+
+    @Mock
+    private CJCategoryRepository cjCategoryRepository;
 
     @Mock
     private ModelMapper modelMapper;
@@ -54,6 +64,8 @@ class CJServiceGetAllV3Test {
             dto.setUniqueIdent(cj.getUniqueIdent());
             return dto;
         });
+        lenient().when(cjCategoryRepository.findIdsByParentId(anyLong())).thenReturn(List.of());
+        lenient().when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(anyLong())).thenReturn(List.of());
     }
 
     @Test
@@ -232,13 +244,34 @@ class CJServiceGetAllV3Test {
                 cj(2L, "b", null, false, null),
                 cj(1L, "c", null, false, null)
         ));
-        when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(List.of(10L, 20L)))
+        when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
                 .thenReturn(List.of(3L, 1L));
 
         CjPageDto page = page(null, "ALL", "", null, null, null, List.of(10L, 20L), null, null);
 
         assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(3L, 1L);
-        verify(cjCategoryRelationRepository).findCjIdsByCategoryIdIn(List.of(10L, 20L));
+        verify(cjCategoryRelationRepository).findCjIdsByCategoryIdIn(anyCollection());
+    }
+
+    @Test
+    void categories_expandsDescendants() {
+        when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(
+                cj(3L, "parent-link", null, false, null),
+                cj(2L, "child-link", null, false, null),
+                cj(1L, "other", null, false, null)
+        ));
+        when(cjCategoryRepository.findIdsByParentId(10L)).thenReturn(List.of(11L));
+        when(cjCategoryRepository.findIdsByParentId(11L)).thenReturn(List.of());
+        when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
+                .thenAnswer(invocation -> {
+                    Collection<Long> ids = invocation.getArgument(0);
+                    assertThat(ids).containsExactlyInAnyOrder(10L, 11L);
+                    return List.of(2L);
+                });
+
+        CjPageDto page = page(null, "ALL", "", null, null, null, List.of(10L), null, null);
+
+        assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(2L);
     }
 
     @Test
@@ -254,6 +287,30 @@ class CJServiceGetAllV3Test {
     }
 
     @Test
+    void items_includeCategoriesAndClassification() {
+        CJ cj = cj(5L, "sale", null, false, null);
+        cj.setCjType(CJType.builder().id(2L).code("TARGET").name("Целевая").build());
+        cj.setCjStatus(CJStatus.builder().id(1L).code("IN_USE").name("В эксплуатации").build());
+        cj.setUserStory("story");
+        cj.setDateStartPlan(new Date(0));
+
+        when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(cj));
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(5L)).thenReturn(List.of(
+                CJCategory.builder().id(1L).name("Продажи").parentId(null).build()
+        ));
+
+        CjPageDto page = page(null, "ALL", "", null, null, null, null, null, null);
+
+        CjResponseDtoV2 item = page.getItems().get(0);
+        assertThat(item.getCjType().getCode()).isEqualTo("TARGET");
+        assertThat(item.getCjStatus().getCode()).isEqualTo("IN_USE");
+        assertThat(item.getUserStory()).isEqualTo("story");
+        assertThat(item.getDateStartPlan()).isNotNull();
+        assertThat(item.getCategories()).hasSize(1);
+        assertThat(item.getCategories().get(0).getName()).isEqualTo("Продажи");
+    }
+
+    @Test
     void combinedFilters_useAnd() {
         CJ match = withTags(cj(5L, "sale", null, false, 9L), "billing");
         match.setBpmn(true);
@@ -265,7 +322,7 @@ class CJServiceGetAllV3Test {
 
         when(cjRepository.findAllByNameContainsIgnoreCase("sale")).thenReturn(List.of(match, wrongTag));
         when(cjRepository.findAllByUniqueIdentContainsIgnoreCase("sale")).thenReturn(List.of());
-        when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(List.of(7L))).thenReturn(List.of(5L));
+        when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection())).thenReturn(List.of(5L));
 
         CjPageDto page = page(9L, "PUBLIC", "sale", true, true, List.of("billing"), List.of(7L), null, null);
 

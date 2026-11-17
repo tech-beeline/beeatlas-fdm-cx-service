@@ -157,7 +157,9 @@ public class CJController {
             description = "Список CJ с пагинацией. Сначала применяются фильтры (И), затем срез. "
                     + "bpmn=true — только BPMN; bpmn=false — только BEEATLAS; без параметра — все. "
                     + "hasDashboard=true — только с непустым dashboardLink. "
-                    + "tags — ИЛИ по точным именам тегов; categories — ИЛИ по id категорий."
+                    + "tags — ИЛИ по точным именам тегов; categories — ИЛИ по id категорий "
+                    + "с раскрытием всех потомков в дереве. "
+                    + "В каждом элементе items — categories, cjType, cjStatus, dateStartPlan, dateEndPlan, userStory."
     )
     @ApiResponse(
             responseCode = "200",

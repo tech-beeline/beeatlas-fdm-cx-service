@@ -75,6 +75,25 @@ public class CJ {
     @Column(name = "id_business_owner")
     private Long idBusinessOwner;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_cj_type")
+    private CJType cjType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_cj_status")
+    private CJStatus cjStatus;
+
+    @Column(name = "date_start_plan")
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
+    private Date dateStartPlan;
+
+    @Column(name = "date_end_plan")
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
+    private Date dateEndPlan;
+
+    @Column(name = "user_story")
+    private String userStory;
+
     @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinTable(
             name = "cj_tags_relations",
