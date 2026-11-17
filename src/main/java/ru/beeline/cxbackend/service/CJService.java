@@ -567,15 +567,8 @@ public class CJService {
     }
 
     @Transactional(readOnly = true)
-    public CjPageDto getAllv3(Long idProduct,
-                              String sample,
-                              String search,
-                              Boolean bpmn,
-                              Boolean hasDashboard,
-                              List<String> tags,
-                              List<Long> categories,
-                              String limitRaw,
-                              String offsetRaw) {
+    public CjPageDto getAllv3(Long idProduct, String sample, String search, Boolean bpmn, Boolean hasDashboard,
+                              List<String> tags, List<Long> categories, String limitRaw, String offsetRaw) {
         Integer limit = parseLimit(limitRaw);
         int offset = parseOffset(offsetRaw);
         List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories);
@@ -586,13 +579,8 @@ public class CJService {
         return new CjPageDto(selected.size(), items);
     }
 
-    private List<CJ> selectV3(Long idProduct,
-                              String sample,
-                              String search,
-                              Boolean bpmn,
-                              Boolean hasDashboard,
-                              List<String> tags,
-                              List<Long> categories) {
+    private List<CJ> selectV3(Long idProduct, String sample, String search, Boolean bpmn,
+                              Boolean hasDashboard, List<String> tags, List<Long> categories) {
         List<CJ> found = findByNameOrUniqueIdent(search);
         if ("PUBLIC".equals(sample)) {
             found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());

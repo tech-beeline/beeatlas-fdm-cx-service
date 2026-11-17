@@ -141,7 +141,8 @@ public class BIController {
     @PatchMapping("/v1/library/business-interactions/step/{id}")
     @Operation(
             summary = "Редактирование шага BI",
-            description = "Обновляет атрибуты шага внутри бизнес-сценария (BI) по id шага."
+            description = "Обновляет атрибуты шага внутри бизнес-сценария (BI) по id шага. "
+                    + "Для клиентских шагов (тип UserTask) задание SLA-метрик latency / rps / errorRate запрещено — ответ 400."
     )
     public ResponseEntity<Void> updateBiStep(@PathVariable Integer id, @RequestBody PatchStepDto patchStepDto) {
         businessInteractionService.patchBiStep(id, patchStepDto);
