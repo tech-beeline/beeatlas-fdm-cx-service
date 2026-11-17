@@ -181,7 +181,8 @@ public class CJController {
     @GetMapping("/api/cx/v2/product/cj/{id}")
     @Operation(
             summary = "Получение CJ по id (v2)",
-            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases.")
+            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases. "
+                    + "В ответе также массив categories (id, name, parentId).")
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",

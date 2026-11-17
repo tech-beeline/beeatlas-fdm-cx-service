@@ -15,6 +15,7 @@ import ru.beeline.cxbackend.client.UserClient;
 import ru.beeline.cxbackend.domain.bi.BI;
 import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
+import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.domain.cj.CJStep;
 import ru.beeline.cxbackend.domain.cj.CJTag;
 import ru.beeline.cxbackend.domain.cj.CJTechOwner;
@@ -48,6 +49,9 @@ public class CJService {
 
     @Autowired
     private CJCategoryRelationRepository cjCategoryRelationRepository;
+
+    @Autowired
+    private CJCategoryRepository cjCategoryRepository;
 
     @Autowired
     private CJTechOwnerRepository cjTechOwnerRepository;
@@ -463,6 +467,7 @@ public class CJService {
                 .stream()
                 .map(link -> LinkDTO.builder().descr(link.getDescr()).url(link.getUrl()).build())
                 .collect(Collectors.toList()));
+        cjFullDtoV3.setCategories(loadCategories(id));
         biStepImplementationsService.enrich(cjFullDtoV3);
         int biCount = cjFullDtoV3.getSteps() == null ? 0 : cjFullDtoV3.getSteps().stream()
                 .mapToInt(step -> step.getBi() == null ? 0 : step.getBi().size())
@@ -615,6 +620,16 @@ public class CJService {
             return null;
         }
         return new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(categories));
+    }
+
+    private List<CjCategoryDto> loadCategories(Long cjId) {
+        List<CJCategory> categories = cjCategoryRepository.findAllByCjIdOrderByIdAsc(cjId);
+        if (categories == null || categories.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return categories.stream()
+                .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
+                .collect(Collectors.toList());
     }
 
     private static boolean matchesBpmn(CJ cj, Boolean bpmn) {
