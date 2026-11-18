@@ -6,6 +6,7 @@ package ru.beeline.cxbackend.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.repository.projection.CjAlertsFlatRow;
@@ -56,6 +57,15 @@ public interface CJRepository extends JpaRepository<CJ, Long> {
     List<CJ> findAllByNameContainsIgnoreCaseAndIdProductExtIsNull(String search);
 
     List<CJ> findAllByNameContainsIgnoreCase(String search);
+
+    @Query(value = """
+            SELECT *
+            FROM cx.cj cj
+            WHERE lower(cj.name) LIKE lower(:pattern) ESCAPE '\\'
+               OR lower(cj.unique_ident) LIKE lower(:pattern) ESCAPE '\\'
+               OR CAST(cj.id AS text) LIKE :pattern ESCAPE '\\'
+            """, nativeQuery = true)
+    List<CJ> findAllBySearchPattern(@Param("pattern") String pattern);
 
     List<CJ> findAllByNameContainsIgnoreCaseAndIdProductExtNotIn(String search, List<Long> idProducts);
 
