@@ -560,25 +560,23 @@ public class CJService {
     }
 
     public List<CjResponseDtoV2> getAllv2(Long idProduct, String sample, String search) {
-        List<CJ> result;
+        List<CJ> result = findForListBySearch(search);
         switch (sample) {
             case "PUBLIC":
-                result = cjRepository.findAllByNameContainsIgnoreCase(search).stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
+                result = result.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
                 break;
             case "DRAFT":
-                result = cjRepository.findAllByNameContainsIgnoreCase(search).stream().filter(CJ::isBDraft).collect(Collectors.toList());
+                result = result.stream().filter(CJ::isBDraft).collect(Collectors.toList());
                 break;
             default:
-                result = cjRepository.findAllByNameContainsIgnoreCase(search);
+                break;
         }
         if (idProduct != null) {
             result = result.stream().filter(cj -> Objects.equals(cj.getIdProductExt(), idProduct)).collect(Collectors.toList());
         }
         return result.stream()
                 .filter(cj -> cj.getDeletedDate() == null)
-                .map(cj -> {
-                    return modelMapper.map(cj, CjResponseDtoV2.class);
-                })
+                .map(cj -> modelMapper.map(cj, CjResponseDtoV2.class))
                 .collect(Collectors.toList());
     }
 
@@ -795,6 +793,22 @@ public class CJService {
         } catch (NumberFormatException e) {
             throw new BadRequestException(message);
         }
+    }
+
+    private List<CJ> findForListBySearch(String search) {
+        String trimmed = search == null ? "" : search.trim();
+        if (trimmed.isEmpty()) {
+            return cjRepository.findAllByNameContainsIgnoreCase("");
+        }
+        String pattern = "%" + escapeLikePattern(trimmed) + "%";
+        return cjRepository.findAllBySearchPattern(pattern);
+    }
+
+    private static String escapeLikePattern(String value) {
+        return value
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     private boolean isCjHaveDraftBI(CJ cj) {

@@ -5,6 +5,7 @@
 package ru.beeline.cxbackend.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -136,16 +137,24 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Список CJ (v2)",
-            description = "Версия v2 списка CJ. По `HeaderInterceptor` URI содержит `/v2/product/cj`."
+            description = "Версия v2 списка CJ. По `HeaderInterceptor` URI содержит `/v2/product/cj`. "
+                    + "Параметр search — подстрока без учёта регистра по name, uniqueIdent и id; "
+                    + "пустой или из пробелов возвращает весь список."
     )
     @ApiResponse(
             responseCode = "200",
             description = "Список CJ (v2)",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjResponseDtoV2.class)))
     )
-    public List<CjResponseDtoV2> getCJv2(@RequestParam(name = "product-id", required = false) Long idProduct,
-                                         @RequestParam(required = false, defaultValue = "ALL") String sample,
-                                         @RequestParam(required = false, defaultValue = "") String search) {
+    public List<CjResponseDtoV2> getCJv2(
+            @RequestParam(name = "product-id", required = false) Long idProduct,
+            @RequestParam(required = false, defaultValue = "ALL") String sample,
+            @Parameter(
+                    description = "Необязательный поиск по подстроке без учёта регистра одновременно "
+                            + "по name, uniqueIdent и id (строковое представление). "
+                            + "Пробелы по краям обрезаются; пустое значение не фильтрует."
+            )
+            @RequestParam(required = false, defaultValue = "") String search) {
         return cjService.getAllv2(idProduct, sample, search);
     }
 

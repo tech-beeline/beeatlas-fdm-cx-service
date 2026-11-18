@@ -58,6 +58,15 @@ public interface CJRepository extends JpaRepository<CJ, Long> {
 
     List<CJ> findAllByNameContainsIgnoreCase(String search);
 
+    @Query(value = """
+            SELECT *
+            FROM cx.cj cj
+            WHERE lower(cj.name) LIKE lower(:pattern) ESCAPE '\\'
+               OR lower(cj.unique_ident) LIKE lower(:pattern) ESCAPE '\\'
+               OR CAST(cj.id AS text) LIKE :pattern ESCAPE '\\'
+            """, nativeQuery = true)
+    List<CJ> findAllBySearchPattern(@Param("pattern") String pattern);
+
     List<CJ> findAllByUniqueIdentContainsIgnoreCase(String uniqueIdent);
 
     List<CJ> findAllByNameContainsIgnoreCaseAndIdProductExtNotIn(String search, List<Long> idProducts);
