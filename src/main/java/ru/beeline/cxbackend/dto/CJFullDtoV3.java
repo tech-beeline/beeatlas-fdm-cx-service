@@ -57,5 +57,17 @@ public class CJFullDtoV3 {
 
     private List<LinkDTO> link;
 
+    private CjTypeDto cjType;
+
+    private CjStatusDto cjStatus;
+
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
+    private Date dateStartPlan;
+
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
+    private Date dateEndPlan;
+
+    private String userStory;
+
     private List<CjCategoryDto> categories = new ArrayList<>();
 }

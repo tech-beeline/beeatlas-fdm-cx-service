@@ -8,6 +8,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJStatus;
+import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.CJFullDtoV3;
 import ru.beeline.cxbackend.dto.CjCategoryDto;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
@@ -15,6 +17,7 @@ import ru.beeline.cxbackend.repository.CJRepository;
 import ru.beeline.cxbackend.repository.CJStepRepository;
 import ru.beeline.cxbackend.repository.CJTechOwnerRepository;
 
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -83,6 +86,31 @@ class CJServiceGetFullDtoByIdV3CategoriesTest {
 
         assertThat(result.getCategories()).isNotNull().isEmpty();
         verify(cjCategoryRepository).findAllByCjIdOrderByIdAsc(eq(8L));
+    }
+
+    @Test
+    void getFullDtoByIdV3_returnsClassificationAttributes() {
+        CJ cj = cj(9L);
+        cj.setCjType(CJType.builder().id(2L).code("TARGET").name("Целевая").build());
+        cj.setCjStatus(CJStatus.builder().id(1L).code("IN_USE").name("В эксплуатации").build());
+        cj.setDateStartPlan(new Date(0));
+        cj.setUserStory("story");
+
+        when(cjRepository.findById(9L)).thenReturn(Optional.of(cj));
+        when(cjTechOwnerRepository.findAllByCj_Id(9L)).thenReturn(List.of());
+        when(modelMapper.map(cj, CJFullDtoV3.class)).thenReturn(CJFullDtoV3.builder().id(9L).build());
+        when(cjStepRepository.findAllByCjId(9L)).thenReturn(List.of());
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(9L)).thenReturn(List.of());
+        doNothing().when(biStepImplementationsService).enrich(any(CJFullDtoV3.class));
+
+        CJFullDtoV3 result = service.getFullDtoByIdV3(9L);
+
+        assertThat(result.getCjType().getId()).isEqualTo(2L);
+        assertThat(result.getCjType().getCode()).isEqualTo("TARGET");
+        assertThat(result.getCjStatus().getCode()).isEqualTo("IN_USE");
+        assertThat(result.getDateStartPlan()).isNotNull();
+        assertThat(result.getDateEndPlan()).isNull();
+        assertThat(result.getUserStory()).isEqualTo("story");
     }
 
     private static CJ cj(Long id) {

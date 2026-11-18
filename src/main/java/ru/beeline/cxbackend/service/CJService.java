@@ -469,6 +469,15 @@ public class CJService {
                 .stream()
                 .map(link -> LinkDTO.builder().descr(link.getDescr()).url(link.getUrl()).build())
                 .collect(Collectors.toList()));
+        cjFullDtoV3.setCjType(toCjTypeDto(cj.getCjType()));
+        cjFullDtoV3.setCjStatus(toCjStatusDto(cj.getCjStatus()));
+        if (cj.getDateStartPlan() != null) {
+            cjFullDtoV3.setDateStartPlan(new java.sql.Date(cj.getDateStartPlan().getTime()));
+        }
+        if (cj.getDateEndPlan() != null) {
+            cjFullDtoV3.setDateEndPlan(new java.sql.Date(cj.getDateEndPlan().getTime()));
+        }
+        cjFullDtoV3.setUserStory(cj.getUserStory());
         cjFullDtoV3.setCategories(loadCategories(id));
         biStepImplementationsService.enrich(cjFullDtoV3);
         int biCount = cjFullDtoV3.getSteps() == null ? 0 : cjFullDtoV3.getSteps().stream()
