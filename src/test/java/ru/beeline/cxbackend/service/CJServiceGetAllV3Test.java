@@ -86,18 +86,32 @@ class CJServiceGetAllV3Test {
     }
 
     @Test
-    void search_matchesNameOrUniqueIdent() {
-        when(cjRepository.findAllByNameContainsIgnoreCase("sale")).thenReturn(List.of(
-                cj(2L, "Sale", "other", false, null)
-        ));
-        when(cjRepository.findAllByUniqueIdentContainsIgnoreCase("sale")).thenReturn(List.of(
-                cj(5L, "Другое", "pre-SALE", false, null)
+    void search_usesPatternForNameUniqueIdentAndId() {
+        when(cjRepository.findAllBySearchPattern("%sale%")).thenReturn(List.of(
+                cj(2L, "Sale", "other", false, null),
+                cj(5L, "Другое", "pre-SALE", false, null),
+                cj(15L, "by id", "CJ.15", false, null)
         ));
 
-        CjPageDto page = page(null, "ALL", "sale", null, null, null, null, null, null);
+        CjPageDto page = page(null, "ALL", "  sale  ", null, null, null, null, null, null);
 
-        assertThat(page.getTotal()).isEqualTo(2);
-        assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(5L, 2L);
+        assertThat(page.getTotal()).isEqualTo(3);
+        assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(15L, 5L, 2L);
+        verify(cjRepository).findAllBySearchPattern("%sale%");
+        verify(cjRepository, never()).findAllByNameContainsIgnoreCase(any());
+    }
+
+    @Test
+    void blankSearch_doesNotFilter() {
+        when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(
+                cj(3L, "a", "CJ.3", false, null)
+        ));
+
+        CjPageDto page = page(null, "ALL", "   ", null, null, null, null, null, null);
+
+        assertThat(page.getTotal()).isEqualTo(1);
+        verify(cjRepository).findAllByNameContainsIgnoreCase("");
+        verify(cjRepository, never()).findAllBySearchPattern(any());
     }
 
     @Test
@@ -320,8 +334,7 @@ class CJServiceGetAllV3Test {
         wrongTag.setBpmn(true);
         wrongTag.setDashboardLink("https://dash");
 
-        when(cjRepository.findAllByNameContainsIgnoreCase("sale")).thenReturn(List.of(match, wrongTag));
-        when(cjRepository.findAllByUniqueIdentContainsIgnoreCase("sale")).thenReturn(List.of());
+        when(cjRepository.findAllBySearchPattern("%sale%")).thenReturn(List.of(match, wrongTag));
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection())).thenReturn(List.of(5L));
 
         CjPageDto page = page(9L, "PUBLIC", "sale", true, true, List.of("billing"), List.of(7L), null, null);

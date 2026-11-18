@@ -67,8 +67,6 @@ public interface CJRepository extends JpaRepository<CJ, Long> {
             """, nativeQuery = true)
     List<CJ> findAllBySearchPattern(@Param("pattern") String pattern);
 
-    List<CJ> findAllByUniqueIdentContainsIgnoreCase(String uniqueIdent);
-
     List<CJ> findAllByNameContainsIgnoreCaseAndIdProductExtNotIn(String search, List<Long> idProducts);
 
     List<CJ> findAllByIdIn(List<Long> ids);

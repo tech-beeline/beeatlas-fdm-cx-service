@@ -164,6 +164,8 @@ public class CJController {
     @Operation(
             summary = "Список CJ (v3)",
             description = "Список CJ с пагинацией. Сначала применяются фильтры (И), затем срез. "
+                    + "search — подстрока без учёта регистра по name, uniqueIdent и id; "
+                    + "пустой или из пробелов не фильтрует. "
                     + "bpmn=true — только BPMN; bpmn=false — только BEEATLAS; без параметра — все. "
                     + "hasDashboard=true — только с непустым dashboardLink. "
                     + "tags — ИЛИ по точным именам тегов; categories — ИЛИ по id категорий "
@@ -177,6 +179,11 @@ public class CJController {
     )
     public CjPageDto getCJv3(@RequestParam(name = "product-id", required = false) Long idProduct,
                              @RequestParam(required = false, defaultValue = "ALL") String sample,
+                             @Parameter(
+                                     description = "Необязательный поиск по подстроке без учёта регистра одновременно "
+                                             + "по name, uniqueIdent и id (строковое представление). "
+                                             + "Пробелы по краям обрезаются; пустое значение не фильтрует."
+                             )
                              @RequestParam(required = false, defaultValue = "") String search,
                              @RequestParam(required = false) Boolean bpmn,
                              @RequestParam(required = false) Boolean hasDashboard,

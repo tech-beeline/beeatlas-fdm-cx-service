@@ -624,7 +624,7 @@ public class CJService {
 
     private List<CJ> selectV3(Long idProduct, String sample, String search, Boolean bpmn,
                               Boolean hasDashboard, List<String> tags, List<Long> categories) {
-        List<CJ> found = findByNameOrUniqueIdent(search);
+        List<CJ> found = findForListBySearch(search);
         if ("PUBLIC".equals(sample)) {
             found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
         } else if ("DRAFT".equals(sample)) {
@@ -730,25 +730,6 @@ public class CJService {
             return true;
         }
         return cj.getId() != null && categoryCjIds.contains(cj.getId());
-    }
-
-    private List<CJ> findByNameOrUniqueIdent(String search) {
-        String value = search == null ? "" : search;
-        if (value.isEmpty()) {
-            return new ArrayList<>(cjRepository.findAllByNameContainsIgnoreCase(value));
-        }
-        Map<Long, CJ> byId = new LinkedHashMap<>();
-        for (CJ cj : cjRepository.findAllByNameContainsIgnoreCase(value)) {
-            if (cj.getId() != null) {
-                byId.put(cj.getId(), cj);
-            }
-        }
-        for (CJ cj : cjRepository.findAllByUniqueIdentContainsIgnoreCase(value)) {
-            if (cj.getId() != null) {
-                byId.putIfAbsent(cj.getId(), cj);
-            }
-        }
-        return new ArrayList<>(byId.values());
     }
 
     private List<CJ> slice(List<CJ> selected, Integer limit, int offset) {
