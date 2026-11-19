@@ -172,7 +172,7 @@ class CJServicePatchAttributesTest {
         when(cjRepository.findById(15L)).thenReturn(Optional.of(cj));
 
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
-        dto.setDateEndPlan(date(2027, 1, 1));
+        dto.setDateEndPlan(java.time.LocalDate.of(2027, 1, 1));
 
         assertThatThrownBy(() -> cjService.patchAttributes(15L, dto, 7L))
                 .isInstanceOf(BadRequestException.class)
@@ -199,6 +199,21 @@ class CJServicePatchAttributesTest {
         assertThatThrownBy(() -> cjService.patchAttributes(16L, dto, 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("тех");
+    }
+
+    @Test
+    void planDatesStoredAsCalendarDay() {
+        CJ cj = baseCj(18L);
+        when(cjRepository.findById(18L)).thenReturn(Optional.of(cj));
+
+        CjAttributesPatchDto dto = new CjAttributesPatchDto();
+        dto.setDateStartPlan(java.time.LocalDate.of(2026, 12, 1));
+        dto.setDateEndPlan(java.time.LocalDate.of(2026, 12, 1));
+
+        cjService.patchAttributes(18L, dto, 7L);
+
+        assertThat(cj.getDateStartPlan()).isEqualTo(java.sql.Date.valueOf("2026-12-01"));
+        assertThat(cj.getDateEndPlan()).isEqualTo(java.sql.Date.valueOf("2026-12-01"));
     }
 
     @Test

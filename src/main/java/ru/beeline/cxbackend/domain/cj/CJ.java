@@ -84,11 +84,11 @@ public class CJ {
     private CJStatus cjStatus;
 
     @Column(name = "date_start_plan")
-    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private Date dateStartPlan;
 
     @Column(name = "date_end_plan")
-    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private Date dateEndPlan;
 
     @Column(name = "user_story")

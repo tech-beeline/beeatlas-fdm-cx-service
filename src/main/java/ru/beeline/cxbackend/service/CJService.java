@@ -28,6 +28,7 @@ import ru.beeline.cxbackend.mapper.BIMapper;
 import ru.beeline.cxbackend.repository.*;
 
 import javax.annotation.PostConstruct;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -79,6 +80,7 @@ public class CJService {
 
     @PostConstruct
     public void initModelMapperMapping() {
+        modelMapper.addConverter((Converter<Date, LocalDate>) ctx -> toLocalDate(ctx.getSource()));
         modelMapper.typeMap(CJ.class, CJFullDtoV2.class)
                 .addMapping(CJ::getIdProductExt, CJFullDtoV2::setProductId);
         Converter<Set<CJTag>, List<String>> tagsListConverter = ctx -> {
@@ -236,8 +238,8 @@ public class CJService {
                 .idBusinessOwner(form.getBusinessOwner())
                 .cjType(type)
                 .cjStatus(status)
-                .dateStartPlan(form.getDateStartPlan())
-                .dateEndPlan(form.getDateEndPlan())
+                .dateStartPlan(toSqlDate(form.getDateStartPlan()))
+                .dateEndPlan(toSqlDate(form.getDateEndPlan()))
                 .userStory(form.getUserStory())
                 .tags(new HashSet<>())
                 .build();
@@ -313,11 +315,11 @@ public class CJService {
             changed = true;
         }
         if (patch.isDateStartPlanProvided()) {
-            cj.setDateStartPlan(patch.getDateStartPlan());
+            cj.setDateStartPlan(toSqlDate(patch.getDateStartPlan()));
             changed = true;
         }
         if (patch.isDateEndPlanProvided()) {
-            cj.setDateEndPlan(patch.getDateEndPlan());
+            cj.setDateEndPlan(toSqlDate(patch.getDateEndPlan()));
             changed = true;
         }
         if (patch.isUserStoryProvided()) {
@@ -350,9 +352,13 @@ public class CJService {
             throw new BadRequestException("Поле name не может быть пустым");
         }
 
-        Date effectiveStart = dto.isDateStartPlanProvided() ? dto.getDateStartPlan() : cj.getDateStartPlan();
-        Date effectiveEnd = dto.isDateEndPlanProvided() ? dto.getDateEndPlan() : cj.getDateEndPlan();
-        if (effectiveStart != null && effectiveEnd != null && effectiveEnd.before(effectiveStart)) {
+        LocalDate effectiveStart = dto.isDateStartPlanProvided()
+                ? dto.getDateStartPlan()
+                : toLocalDate(cj.getDateStartPlan());
+        LocalDate effectiveEnd = dto.isDateEndPlanProvided()
+                ? dto.getDateEndPlan()
+                : toLocalDate(cj.getDateEndPlan());
+        if (effectiveStart != null && effectiveEnd != null && effectiveEnd.isBefore(effectiveStart)) {
             throw new BadRequestException("dateEndPlan не может быть раньше dateStartPlan");
         }
 
@@ -479,13 +485,27 @@ public class CJService {
         }
     }
 
+    private static Date toSqlDate(LocalDate value) {
+        return value == null ? null : java.sql.Date.valueOf(value);
+    }
+
+    private static LocalDate toLocalDate(Date value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof java.sql.Date) {
+            return ((java.sql.Date) value).toLocalDate();
+        }
+        return new java.sql.Date(value.getTime()).toLocalDate();
+    }
+
     private void validateBpmnCreateForm(CjBpmnCreateForm form) {
         if (form == null || form.getName() == null || form.getName().trim().isEmpty()) {
             throw new BadRequestException("Поле name не может быть пустым");
         }
-        Date start = form.getDateStartPlan();
-        Date end = form.getDateEndPlan();
-        if (start != null && end != null && end.before(start)) {
+        LocalDate start = form.getDateStartPlan();
+        LocalDate end = form.getDateEndPlan();
+        if (start != null && end != null && end.isBefore(start)) {
             throw new BadRequestException("dateEndPlan не может быть раньше dateStartPlan");
         }
         if (form.getBusinessOwner() != null && !userClient.userExists(form.getBusinessOwner())) {
@@ -809,12 +829,8 @@ public class CJService {
                 .collect(Collectors.toList()));
         cjFullDtoV3.setCjType(toCjTypeDto(cj.getCjType()));
         cjFullDtoV3.setCjStatus(toCjStatusDto(cj.getCjStatus()));
-        if (cj.getDateStartPlan() != null) {
-            cjFullDtoV3.setDateStartPlan(new java.sql.Date(cj.getDateStartPlan().getTime()));
-        }
-        if (cj.getDateEndPlan() != null) {
-            cjFullDtoV3.setDateEndPlan(new java.sql.Date(cj.getDateEndPlan().getTime()));
-        }
+        cjFullDtoV3.setDateStartPlan(toLocalDate(cj.getDateStartPlan()));
+        cjFullDtoV3.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
         cjFullDtoV3.setUserStory(cj.getUserStory());
         cjFullDtoV3.setCategories(loadCategories(id));
         biStepImplementationsService.enrich(cjFullDtoV3);
@@ -935,12 +951,8 @@ public class CJService {
         CjResponseDtoV2 dto = modelMapper.map(cj, CjResponseDtoV2.class);
         dto.setCjType(toCjTypeDto(cj.getCjType()));
         dto.setCjStatus(toCjStatusDto(cj.getCjStatus()));
-        if (cj.getDateStartPlan() != null) {
-            dto.setDateStartPlan(new java.sql.Date(cj.getDateStartPlan().getTime()));
-        }
-        if (cj.getDateEndPlan() != null) {
-            dto.setDateEndPlan(new java.sql.Date(cj.getDateEndPlan().getTime()));
-        }
+        dto.setDateStartPlan(toLocalDate(cj.getDateStartPlan()));
+        dto.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
         dto.setUserStory(cj.getUserStory());
         dto.setCategories(loadCategories(cj.getId()));
         return dto;

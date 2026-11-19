@@ -7,7 +7,7 @@ package ru.beeline.cxbackend.dto;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 @Data
@@ -22,9 +22,9 @@ public class CjBpmnCreateForm {
     private Long cjType;
     private Long cjStatus;
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private Date dateStartPlan;
+    private LocalDate dateStartPlan;
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private Date dateEndPlan;
+    private LocalDate dateEndPlan;
     private String userStory;
     private List<Long> categories;
 

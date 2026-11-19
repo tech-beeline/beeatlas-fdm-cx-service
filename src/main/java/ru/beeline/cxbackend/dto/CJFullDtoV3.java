@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.sql.Date;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -61,11 +62,11 @@ public class CJFullDtoV3 {
 
     private CjStatusDto cjStatus;
 
-    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
-    private Date dateStartPlan;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateStartPlan;
 
-    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
-    private Date dateEndPlan;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateEndPlan;
 
     private String userStory;
 

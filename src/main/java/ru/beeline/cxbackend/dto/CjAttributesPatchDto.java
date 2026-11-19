@@ -9,10 +9,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
-
-import static ru.beeline.cxbackend.utils.Constant.DATE_TIMEZONE;
 
 @Getter
 public class CjAttributesPatchDto {
@@ -21,10 +19,10 @@ public class CjAttributesPatchDto {
     private String userPortrait;
     private Long cjType;
     private Long cjStatus;
-    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
-    private Date dateStartPlan;
-    @JsonFormat(pattern = "yyyy-MM-dd", timezone = DATE_TIMEZONE)
-    private Date dateEndPlan;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateStartPlan;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateEndPlan;
     private String userStory;
     private List<Long> categories;
     private List<String> tags;
@@ -81,12 +79,12 @@ public class CjAttributesPatchDto {
         this.cjStatusProvided = true;
     }
 
-    public void setDateStartPlan(Date dateStartPlan) {
+    public void setDateStartPlan(LocalDate dateStartPlan) {
         this.dateStartPlan = dateStartPlan;
         this.dateStartPlanProvided = true;
     }
 
-    public void setDateEndPlan(Date dateEndPlan) {
+    public void setDateEndPlan(LocalDate dateEndPlan) {
         this.dateEndPlan = dateEndPlan;
         this.dateEndPlanProvided = true;
     }
