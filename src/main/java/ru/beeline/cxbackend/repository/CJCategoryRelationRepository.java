@@ -21,4 +21,6 @@ public interface CJCategoryRelationRepository extends JpaRepository<CJCategoryRe
 
     @Query("select distinct r.cjId from CJCategoryRelation r where r.categoryId in :categoryIds")
     List<Long> findCjIdsByCategoryIdIn(@Param("categoryIds") Collection<Long> categoryIds);
+
+    List<CJCategoryRelation> findAllByCjId(Long cjId);
 }

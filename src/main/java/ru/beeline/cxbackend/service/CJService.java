@@ -16,6 +16,7 @@ import ru.beeline.cxbackend.domain.bi.BI;
 import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJStep;
 import ru.beeline.cxbackend.domain.cj.CJTag;
@@ -57,6 +58,12 @@ public class CJService {
 
     @Autowired
     private CJTechOwnerRepository cjTechOwnerRepository;
+
+    @Autowired
+    private CJTypeRepository cjTypeRepository;
+
+    @Autowired
+    private CJStatusRepository cjStatusRepository;
 
     @Autowired
     private ModelMapper modelMapper;
@@ -199,6 +206,120 @@ public class CJService {
         cjRepository.saveAndFlush(newCJ);
         newCJ.setUniqueIdent(generateUniqueIdent(newCJ.getId()));
         return cjRepository.save(newCJ);
+    }
+
+    @Transactional
+    public CJ createBpmnDraft(CjBpmnCreateForm form, Long userId) {
+        validateBpmnCreateForm(form);
+
+        CJType type = null;
+        if (form.getCjType() != null) {
+            type = cjTypeRepository.findById(form.getCjType())
+                    .orElseThrow(() -> new BadRequestException("Тип CJ с id = " + form.getCjType() + " не найден"));
+        }
+        CJStatus status = null;
+        if (form.getCjStatus() != null) {
+            status = cjStatusRepository.findById(form.getCjStatus())
+                    .orElseThrow(() -> new BadRequestException("Статус CJ с id = " + form.getCjStatus() + " не найден"));
+        }
+
+        CJ newCJ = CJ.builder()
+                .name(form.getName().trim())
+                .userPortrait(form.getUserPortrait())
+                .lastModifiedDate(new Date())
+                .createdDate(new Date())
+                .authorId(userId)
+                .idProductExt(form.getIdProduct())
+                .bDraft(true)
+                .bpmn(true)
+                .uniqueIdent("temporary")
+                .idBusinessOwner(form.getBusinessOwner())
+                .cjType(type)
+                .cjStatus(status)
+                .dateStartPlan(form.getDateStartPlan())
+                .dateEndPlan(form.getDateEndPlan())
+                .userStory(form.getUserStory())
+                .tags(new HashSet<>())
+                .build();
+        cjRepository.saveAndFlush(newCJ);
+        newCJ.setUniqueIdent(generateUniqueIdent(newCJ.getId()));
+        processTags(newCJ, form.getTags());
+        cjRepository.save(newCJ);
+
+        persistTechOwnersIfProvided(newCJ, form.getTechOwners());
+        persistCategoriesIfProvided(newCJ.getId(), form.getCategories());
+        return newCJ;
+    }
+
+    @Transactional
+    public void softDeleteDraft(Long cjId) {
+        CJ cj = cjRepository.findById(cjId).orElse(null);
+        if (cj == null || cj.getDeletedDate() != null) {
+            return;
+        }
+        cj.setDeletedDate(new Date());
+        cj.setLastModifiedDate(new Date());
+        cjRepository.save(cj);
+    }
+
+    private void validateBpmnCreateForm(CjBpmnCreateForm form) {
+        if (form == null || form.getName() == null || form.getName().trim().isEmpty()) {
+            throw new BadRequestException("Поле name не может быть пустым");
+        }
+        Date start = form.getDateStartPlan();
+        Date end = form.getDateEndPlan();
+        if (start != null && end != null && end.before(start)) {
+            throw new BadRequestException("dateEndPlan не может быть раньше dateStartPlan");
+        }
+        if (form.getBusinessOwner() != null && !userClient.userExists(form.getBusinessOwner())) {
+            throw new BadRequestException("Указан несуществующий пользователь в поле бизнес ответственный");
+        }
+        if (form.getTechOwners() != null && !form.getTechOwners().isEmpty()) {
+            List<Long> unique = form.getTechOwners().stream()
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            form.setTechOwners(unique);
+            if (unique.size() != userClient.getUsersByIds(unique).size()) {
+                throw new BadRequestException("Указан несуществующий пользователь в поле тех. ответственный");
+            }
+        }
+        if (form.getCategories() != null) {
+            for (Long categoryId : new LinkedHashSet<>(form.getCategories())) {
+                if (categoryId == null) {
+                    continue;
+                }
+                if (!cjCategoryRepository.existsById(categoryId)) {
+                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
+                }
+            }
+        }
+    }
+
+    private void persistCategoriesIfProvided(Long cjId, List<Long> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return;
+        }
+        List<Long> desired = categories.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Set<Long> existing = cjCategoryRelationRepository.findAllByCjId(cjId).stream()
+                .map(CJCategoryRelation::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        List<CJCategoryRelation> toAdd = desired.stream()
+                .filter(id -> !existing.contains(id))
+                .map(id -> {
+                    CJCategoryRelation relation = new CJCategoryRelation();
+                    relation.setCjId(cjId);
+                    relation.setCategoryId(id);
+                    return relation;
+                })
+                .collect(Collectors.toList());
+        if (!toAdd.isEmpty()) {
+            cjCategoryRelationRepository.saveAll(toAdd);
+        }
     }
 
     private String generateUniqueIdent(Long id) {

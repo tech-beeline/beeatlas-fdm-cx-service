@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import ru.beeline.cxbackend.annotation.ApiErrorCodes;
 import ru.beeline.cxbackend.annotation.ApiStandardErrors;
 import ru.beeline.cxbackend.annotation.CustomHeaders;
@@ -30,12 +31,14 @@ import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.service.CJService;
 import ru.beeline.cxbackend.service.CJimportFromBpmnService;
 import ru.beeline.cxbackend.service.CjAlertsService;
+import ru.beeline.cxbackend.service.CjBpmnCreateService;
 import ru.beeline.cxbackend.service.CjE2eService;
 
 import java.util.List;
 import java.util.Objects;
 
 import static ru.beeline.cxbackend.utils.Constant.USER_ID_HEADER;
+import static ru.beeline.cxbackend.utils.Constant.USER_PERMISSION_HEADER;
 
 @RestController
 @RequestMapping
@@ -51,6 +54,9 @@ public class CJController {
 
     @Autowired
     private CJimportFromBpmnService cJimportFromBpmnService;
+
+    @Autowired
+    private CjBpmnCreateService cjBpmnCreateService;
 
     @Autowired
     private CjAlertsService cjAlertsService;
@@ -229,6 +235,31 @@ public class CJController {
     }
 
     @CustomHeaders
+    @PostMapping(value = "/api/cx/v1/bpmn/cj", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ApiStandardErrors
+    @ApiErrorCodes({400, 401, 403, 502, 500})
+    @Operation(
+            summary = "Атомарное создание CJ из BPMN-файла",
+            description = "Принимает multipart: file (.bpmn, до 200 КБ) + атрибуты карточки. "
+                    + "Сначала валидирует BPMN, затем создаёт черновик (bpmn=true), сохраняет файл в doc-service "
+                    + "и применяет структуру. Невалидный файл не создаёт сущностей. "
+                    + "Требуется право EDIT_ARTIFACT; роль СХ не проверяется."
+    )
+    @ApiResponse(
+            responseCode = "201",
+            description = "CJ создан",
+            content = @Content(schema = @Schema(implementation = CjIdResponseDto.class))
+    )
+    public ResponseEntity<CjIdResponseDto> createCjFromBpmnFile(
+            @RequestPart("file") MultipartFile file,
+            @ModelAttribute CjBpmnCreateForm form,
+            @RequestHeader(value = USER_ID_HEADER) Long userId,
+            @RequestHeader(value = USER_PERMISSION_HEADER, required = false) String userPermission) {
+        CjIdResponseDto body = cjBpmnCreateService.createFromBpmnFile(file, form, userId, userPermission);
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    }
+
+    @CustomHeaders
     @PatchMapping("/api/cx/v1/bpmn/cj/{id}")
     @ResponseBody
     @ApiStandardErrors
@@ -248,10 +279,10 @@ public class CJController {
     @ResponseBody
     @ApiStandardErrors
     @Operation(
-            summary = "Создание CJ из BPMN",
-            description = "Создаёт CJ для продукта на основании BPMN (document-service). Требуется доступ к продукту."
+            summary = "Применение BPMN к существующему CJ",
+            description = "Применяет BPMN из document-service к уже созданному CJ."
     )
-    @ApiResponse(responseCode = "200", description = "CJ создан из BPMN")
+    @ApiResponse(responseCode = "200", description = "Структура BPMN применена к CJ")
     public ResponseEntity<Void> createCJ(@PathVariable Long id,
                                          @RequestHeader(value = USER_ID_HEADER) Long userId) {
         cJimportFromBpmnService.importFromBpmnCreate(id, userId);
