@@ -290,6 +290,28 @@ public class CJController {
     }
 
     @CustomHeaders
+    @PatchMapping("/api/cx/v1/cj/{id}/attributes")
+    @ApiStandardErrors
+    @ApiErrorCodes({400, 401, 403, 404, 500})
+    @Operation(
+            summary = "Частичное обновление атрибутов карточки CJ",
+            description = "Обновляет атрибуты карточки (name, user_portrait, тип, статус, даты, user story, "
+                    + "категории, теги, владельцы, продукт, дашборд) без проверки роли СХ. "
+                    + "Состав CJ (этапы, входящие BI) не меняется. "
+                    + "Отсутствие поля — не менять; categories/techOwners: [] снимает все привязки. "
+                    + "Требуется право EDIT_ARTIFACT."
+    )
+    @ApiResponse(responseCode = "200", description = "Атрибуты обновлены")
+    public ResponseEntity<Void> patchCjAttributes(
+            @PathVariable Long id,
+            @RequestBody(required = false) CjAttributesPatchDto body,
+            @RequestHeader(value = USER_ID_HEADER) Long userId,
+            @RequestHeader(value = USER_PERMISSION_HEADER, required = false) String userPermission) {
+        cjService.patchAttributes(id, body, userId, userPermission);
+        return ResponseEntity.ok().build();
+    }
+
+    @CustomHeaders
     @PostMapping("/api/cx/v1/product/cj")
     @ResponseBody
     @ApiStandardErrors
