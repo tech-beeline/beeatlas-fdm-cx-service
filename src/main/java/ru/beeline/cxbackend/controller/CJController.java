@@ -38,7 +38,6 @@ import java.util.List;
 import java.util.Objects;
 
 import static ru.beeline.cxbackend.utils.Constant.USER_ID_HEADER;
-import static ru.beeline.cxbackend.utils.Constant.USER_PERMISSION_HEADER;
 
 @RestController
 @RequestMapping
@@ -253,9 +252,8 @@ public class CJController {
     public ResponseEntity<CjIdResponseDto> createCjFromBpmnFile(
             @RequestPart("file") MultipartFile file,
             @ModelAttribute CjBpmnCreateForm form,
-            @RequestHeader(value = USER_ID_HEADER) Long userId,
-            @RequestHeader(value = USER_PERMISSION_HEADER, required = false) String userPermission) {
-        CjIdResponseDto body = cjBpmnCreateService.createFromBpmnFile(file, form, userId, userPermission);
+            @RequestHeader(value = USER_ID_HEADER) Long userId) {
+        CjIdResponseDto body = cjBpmnCreateService.createFromBpmnFile(file, form, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
@@ -305,9 +303,8 @@ public class CJController {
     public ResponseEntity<Void> patchCjAttributes(
             @PathVariable Long id,
             @RequestBody(required = false) CjAttributesPatchDto body,
-            @RequestHeader(value = USER_ID_HEADER) Long userId,
-            @RequestHeader(value = USER_PERMISSION_HEADER, required = false) String userPermission) {
-        cjService.patchAttributes(id, body, userId, userPermission);
+            @RequestHeader(value = USER_ID_HEADER) Long userId) {
+        cjService.patchAttributes(id, body, userId);
         return ResponseEntity.ok().build();
     }
 

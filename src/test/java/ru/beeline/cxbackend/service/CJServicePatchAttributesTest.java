@@ -18,7 +18,6 @@ import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.AuthUserDto;
 import ru.beeline.cxbackend.dto.CjAttributesPatchDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
-import ru.beeline.cxbackend.exception.ForbiddenException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.BIInCJStepRepository;
 import ru.beeline.cxbackend.repository.BusinessInteractionRepository;
@@ -92,7 +91,7 @@ class CJServicePatchAttributesTest {
         dto.setName("Смена тарифа");
         dto.setCategories(List.of(1L, 2L));
 
-        cjService.patchAttributes(10L, dto, 7L, "EDIT_ARTIFACT");
+        cjService.patchAttributes(10L, dto, 7L);
 
         assertThat(cj.getName()).isEqualTo("Смена тарифа");
         verify(cjRepository).save(cj);
@@ -114,7 +113,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setCategories(List.of());
 
-        cjService.patchAttributes(11L, dto, 7L, "EDIT_ARTIFACT");
+        cjService.patchAttributes(11L, dto, 7L);
 
         verify(cjCategoryRelationRepository).deleteAll(anyList());
         verify(cjCategoryRelationRepository, never()).saveAll(anyList());
@@ -128,7 +127,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setUserPortrait("SME");
 
-        cjService.patchAttributes(12L, dto, 7L, "EDIT_ARTIFACT");
+        cjService.patchAttributes(12L, dto, 7L);
 
         verify(cjCategoryRelationRepository, never()).findAllByCjId(any());
         verify(cjCategoryRelationRepository, never()).deleteAll(anyList());
@@ -146,7 +145,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setTechOwners(List.of());
 
-        cjService.patchAttributes(13L, dto, 7L, "EDIT_ARTIFACT");
+        cjService.patchAttributes(13L, dto, 7L);
 
         verify(cjTechOwnerRepository).deleteAll(anyList());
         verify(cjTechOwnerRepository, never()).saveAll(anyList());
@@ -161,7 +160,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setCategories(List.of(99L));
 
-        assertThatThrownBy(() -> cjService.patchAttributes(14L, dto, 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> cjService.patchAttributes(14L, dto, 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Категория с id = 99 не найдена");
     }
@@ -175,7 +174,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setDateEndPlan(date(2027, 1, 1));
 
-        assertThatThrownBy(() -> cjService.patchAttributes(15L, dto, 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> cjService.patchAttributes(15L, dto, 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("dateEndPlan");
     }
@@ -184,16 +183,8 @@ class CJServicePatchAttributesTest {
     void unknownCj_404() {
         when(cjRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> cjService.patchAttributes(404L, new CjAttributesPatchDto(), 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> cjService.patchAttributes(404L, new CjAttributesPatchDto(), 7L))
                 .isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void withoutEditArtifact_403() {
-        assertThatThrownBy(() -> cjService.patchAttributes(1L, new CjAttributesPatchDto(), 7L, "VIEW"))
-                .isInstanceOf(ForbiddenException.class)
-                .hasMessageContaining("EDIT_ARTIFACT");
-        verify(cjRepository, never()).findById(any());
     }
 
     @Test
@@ -205,7 +196,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setTechOwners(List.of(201L, 202L));
 
-        assertThatThrownBy(() -> cjService.patchAttributes(16L, dto, 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> cjService.patchAttributes(16L, dto, 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("тех");
     }
@@ -222,7 +213,7 @@ class CJServicePatchAttributesTest {
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setCjType(2L);
 
-        cjService.patchAttributes(17L, dto, 7L, "EDIT_ARTIFACT");
+        cjService.patchAttributes(17L, dto, 7L);
 
         assertThat(cj.getCjType()).isSameAs(type);
         verify(cjRepository).save(cj);

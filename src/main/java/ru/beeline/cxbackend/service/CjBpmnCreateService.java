@@ -14,13 +14,9 @@ import ru.beeline.cxbackend.dto.CjBpmnCreateForm;
 import ru.beeline.cxbackend.dto.CjIdResponseDto;
 import ru.beeline.cxbackend.exception.BadGatewayException;
 import ru.beeline.cxbackend.exception.BadRequestException;
-import ru.beeline.cxbackend.exception.ForbiddenException;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -28,14 +24,12 @@ import java.util.stream.Collectors;
 public class CjBpmnCreateService {
 
     static final long MAX_BPMN_BYTES = 200L * 1024L;
-    private static final String EDIT_ARTIFACT = "EDIT_ARTIFACT";
 
     private final CJimportFromBpmnService bpmnImportService;
     private final CJService cjService;
     private final DocumentClient documentClient;
 
-    public CjIdResponseDto createFromBpmnFile(MultipartFile file, CjBpmnCreateForm form, Long userId, String userPermission) {
-        requireEditArtifact(userPermission);
+    public CjIdResponseDto createFromBpmnFile(MultipartFile file, CjBpmnCreateForm form, Long userId) {
         byte[] content = readAndValidateFileMeta(file);
         bpmnImportService.validateFromBytes(content);
 
@@ -103,23 +97,5 @@ public class CjBpmnCreateService {
         }
         int slash = Math.max(original.lastIndexOf('/'), original.lastIndexOf('\\'));
         return slash >= 0 ? original.substring(slash + 1) : original;
-    }
-
-    private void requireEditArtifact(String userPermission) {
-        Set<String> permissions = parseHeaderList(userPermission);
-        if (!permissions.contains(EDIT_ARTIFACT)) {
-            throw new ForbiddenException("Требуется право EDIT_ARTIFACT");
-        }
-    }
-
-    private static Set<String> parseHeaderList(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return Set.of();
-        }
-        return Arrays.stream(raw.split(","))
-                .map(String::trim)
-                .map(token -> token.replace("[", "").replace("]", "").replace("\"", ""))
-                .filter(token -> !token.isEmpty())
-                .collect(Collectors.toSet());
     }
 }

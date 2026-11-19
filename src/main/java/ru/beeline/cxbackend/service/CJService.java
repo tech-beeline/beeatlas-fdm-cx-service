@@ -263,8 +263,7 @@ public class CJService {
     }
 
     @Transactional
-    public void patchAttributes(Long id, CjAttributesPatchDto dto, Long userId, String userPermission) {
-        requireEditArtifact(userPermission);
+    public void patchAttributes(Long id, CjAttributesPatchDto dto, Long userId) {
         final CjAttributesPatchDto patch = dto != null ? dto : new CjAttributesPatchDto();
 
         CJ cj = cjRepository.findById(id)
@@ -478,24 +477,6 @@ public class CJService {
             log.info("CJ attributes techOwners diff: cjId={}, source=API, changed_by={}, added={}, removed={}",
                     cjId, userId, added, removed);
         }
-    }
-
-    private void requireEditArtifact(String userPermission) {
-        Set<String> permissions = parsePermissionHeader(userPermission);
-        if (!permissions.contains("EDIT_ARTIFACT")) {
-            throw new ForbiddenException("Требуется право EDIT_ARTIFACT");
-        }
-    }
-
-    private static Set<String> parsePermissionHeader(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return Set.of();
-        }
-        return Arrays.stream(raw.split(","))
-                .map(String::trim)
-                .map(token -> token.replace("[", "").replace("]", "").replace("\"", ""))
-                .filter(token -> !token.isEmpty())
-                .collect(Collectors.toSet());
     }
 
     private void validateBpmnCreateForm(CjBpmnCreateForm form) {

@@ -17,8 +17,6 @@ import ru.beeline.cxbackend.dto.CjIdResponseDto;
 import ru.beeline.cxbackend.dto.DocIdDTO;
 import ru.beeline.cxbackend.exception.BadGatewayException;
 import ru.beeline.cxbackend.exception.BadRequestException;
-import ru.beeline.cxbackend.exception.ForbiddenException;
-
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,7 +53,7 @@ class CjBpmnCreateServiceTest {
         doNothing().when(bpmnImportService).validateFromBytes(any());
         doNothing().when(bpmnImportService).importFromBpmnCreate(42L, 7L);
 
-        CjIdResponseDto result = service.createFromBpmnFile(file, form, 7L, "EDIT_ARTIFACT");
+        CjIdResponseDto result = service.createFromBpmnFile(file, form, 7L);
 
         assertThat(result.getId()).isEqualTo(42L);
         verify(bpmnImportService).validateFromBytes(any());
@@ -70,7 +68,7 @@ class CjBpmnCreateServiceTest {
         MockMultipartFile file = bpmnFile("bad.bpmn", "<bad/>");
         doThrow(new BadRequestException("нет этапов")).when(bpmnImportService).validateFromBytes(any());
 
-        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("нет этапов");
 
@@ -79,20 +77,10 @@ class CjBpmnCreateServiceTest {
     }
 
     @Test
-    void missingPermission_forbidden() {
-        MockMultipartFile file = bpmnFile("ok.bpmn", "<bpmn/>");
-
-        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L, "CREATE_ARTIFACT"))
-                .isInstanceOf(ForbiddenException.class);
-
-        verify(bpmnImportService, never()).validateFromBytes(any());
-    }
-
-    @Test
     void notBpmnExtension_400() {
         MockMultipartFile file = new MockMultipartFile("file", "x.xml", "application/xml", "<a/>".getBytes());
 
-        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining(".bpmn");
     }
@@ -102,7 +90,7 @@ class CjBpmnCreateServiceTest {
         byte[] big = new byte[(int) CjBpmnCreateService.MAX_BPMN_BYTES + 1];
         MockMultipartFile file = new MockMultipartFile("file", "big.bpmn", "application/octet-stream", big);
 
-        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> service.createFromBpmnFile(file, form("X"), 7L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("200 КБ");
     }
@@ -116,7 +104,7 @@ class CjBpmnCreateServiceTest {
         when(documentClient.uploadCjBpmn(any(), any(), eq(42L), eq(7L)))
                 .thenThrow(new BadGatewayException("down"));
 
-        assertThatThrownBy(() -> service.createFromBpmnFile(file, form, 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> service.createFromBpmnFile(file, form, 7L))
                 .isInstanceOf(BadGatewayException.class);
 
         verify(cjService).softDeleteDraft(42L);
@@ -133,7 +121,7 @@ class CjBpmnCreateServiceTest {
                 .thenReturn(DocIdDTO.builder().docId(1).build());
         doThrow(new RuntimeException("parse fail")).when(bpmnImportService).importFromBpmnCreate(42L, 7L);
 
-        assertThatThrownBy(() -> service.createFromBpmnFile(file, form, 7L, "EDIT_ARTIFACT"))
+        assertThatThrownBy(() -> service.createFromBpmnFile(file, form, 7L))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("CJ id=42")
                 .hasMessageContaining("PATCH");
