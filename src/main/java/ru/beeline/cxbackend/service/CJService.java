@@ -15,15 +15,20 @@ import ru.beeline.cxbackend.client.UserClient;
 import ru.beeline.cxbackend.domain.bi.BI;
 import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
+import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
+import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJStep;
 import ru.beeline.cxbackend.domain.cj.CJTag;
 import ru.beeline.cxbackend.domain.cj.CJTechOwner;
+import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.*;
 import ru.beeline.cxbackend.exception.*;
 import ru.beeline.cxbackend.mapper.BIMapper;
 import ru.beeline.cxbackend.repository.*;
 
 import javax.annotation.PostConstruct;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -47,7 +52,19 @@ public class CJService {
     private CJTagRepository cjTagRepository;
 
     @Autowired
+    private CJCategoryRelationRepository cjCategoryRelationRepository;
+
+    @Autowired
+    private CJCategoryRepository cjCategoryRepository;
+
+    @Autowired
     private CJTechOwnerRepository cjTechOwnerRepository;
+
+    @Autowired
+    private CJTypeRepository cjTypeRepository;
+
+    @Autowired
+    private CJStatusRepository cjStatusRepository;
 
     @Autowired
     private ModelMapper modelMapper;
@@ -63,6 +80,7 @@ public class CJService {
 
     @PostConstruct
     public void initModelMapperMapping() {
+        modelMapper.addConverter((Converter<Date, LocalDate>) ctx -> toLocalDate(ctx.getSource()));
         modelMapper.typeMap(CJ.class, CJFullDtoV2.class)
                 .addMapping(CJ::getIdProductExt, CJFullDtoV2::setProductId);
         Converter<Set<CJTag>, List<String>> tagsListConverter = ctx -> {
@@ -115,18 +133,21 @@ public class CJService {
             }
         }
 
+        validateClassificationOnCreate(
+                cj.getCjType(), cj.getCjStatus(),
+                cj.getDateStartPlan(), cj.getDateEndPlan(),
+                cj.getCategories());
+
         CJ newCJ = createCJ(cj, userId);
 
         processTags(newCJ, cj.getTags());
         cjRepository.save(newCJ);
 
-        List<Long> techOwners = persistTechOwnersIfProvided(newCJ, cj.getTechOwners());
+        persistTechOwnersIfProvided(newCJ, cj.getTechOwners());
+        persistCategoriesIfProvided(newCJ.getId(), cj.getCategories());
 
         log.info("New cj created: " + newCJ);
-        CjResponseDto response = modelMapper.map(newCJ, CjResponseDto.class);
-        response.setBusinessOwner(newCJ.getIdBusinessOwner());
-        response.setTechOwners(techOwners);
-        return response;
+        return buildCjResponseWithOwners(newCJ);
     }
 
     private List<Long> persistTechOwnersIfProvided(CJ cj, List<Long> techOwners) {
@@ -175,6 +196,9 @@ public class CJService {
     }
 
     public CJ createCJ(CJTagsDto cj, Long userId) {
+        CJType type = resolveCjTypeOrNull(cj.getCjType());
+        CJStatus status = resolveCjStatusOrNull(cj.getCjStatus());
+
         CJ newCJ = CJ.builder()
                 .name(cj.getName())
                 .userPortrait(cj.getUserPortrait())
@@ -185,11 +209,390 @@ public class CJService {
                 .bDraft(true)
                 .uniqueIdent("temporary")
                 .idBusinessOwner(cj.getBusinessOwner())
+                .cjType(type)
+                .cjStatus(status)
+                .dateStartPlan(toSqlDate(cj.getDateStartPlan()))
+                .dateEndPlan(toSqlDate(cj.getDateEndPlan()))
+                .userStory(cj.getUserStory())
                 .tags(new HashSet<>())
                 .build();
         cjRepository.saveAndFlush(newCJ);
         newCJ.setUniqueIdent(generateUniqueIdent(newCJ.getId()));
         return cjRepository.save(newCJ);
+    }
+
+    @Transactional
+    public CJ createBpmnDraft(CjBpmnCreateForm form, Long userId) {
+        validateBpmnCreateForm(form);
+
+        CJType type = resolveCjTypeOrNull(form.getCjType());
+        CJStatus status = resolveCjStatusOrNull(form.getCjStatus());
+
+        CJ newCJ = CJ.builder()
+                .name(form.getName().trim())
+                .userPortrait(form.getUserPortrait())
+                .lastModifiedDate(new Date())
+                .createdDate(new Date())
+                .authorId(userId)
+                .idProductExt(form.getIdProduct())
+                .bDraft(true)
+                .bpmn(true)
+                .uniqueIdent("temporary")
+                .idBusinessOwner(form.getBusinessOwner())
+                .cjType(type)
+                .cjStatus(status)
+                .dateStartPlan(toSqlDate(form.getDateStartPlan()))
+                .dateEndPlan(toSqlDate(form.getDateEndPlan()))
+                .userStory(form.getUserStory())
+                .tags(new HashSet<>())
+                .build();
+        cjRepository.saveAndFlush(newCJ);
+        newCJ.setUniqueIdent(generateUniqueIdent(newCJ.getId()));
+        processTags(newCJ, form.getTags());
+        cjRepository.save(newCJ);
+
+        persistTechOwnersIfProvided(newCJ, form.getTechOwners());
+        persistCategoriesIfProvided(newCJ.getId(), form.getCategories());
+        return newCJ;
+    }
+
+    private CJType resolveCjTypeOrNull(Long typeId) {
+        if (typeId == null) {
+            return null;
+        }
+        return cjTypeRepository.findById(typeId)
+                .orElseThrow(() -> new BadRequestException(
+                        "Значение типа/статуса с id = " + typeId + " не найдено"));
+    }
+
+    private CJStatus resolveCjStatusOrNull(Long statusId) {
+        if (statusId == null) {
+            return null;
+        }
+        return cjStatusRepository.findById(statusId)
+                .orElseThrow(() -> new BadRequestException(
+                        "Значение типа/статуса с id = " + statusId + " не найдено"));
+    }
+
+    private void validateClassificationOnCreate(Long cjTypeId, Long cjStatusId,
+                                                LocalDate dateStartPlan, LocalDate dateEndPlan,
+                                                List<Long> categories) {
+        if (dateStartPlan != null && dateEndPlan != null && dateEndPlan.isBefore(dateStartPlan)) {
+            throw new BadRequestException("Дата вывода из эксплуатации не может быть раньше даты ввода");
+        }
+        if (cjTypeId != null && !cjTypeRepository.existsById(cjTypeId)) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + cjTypeId + " не найдено");
+        }
+        if (cjStatusId != null && !cjStatusRepository.existsById(cjStatusId)) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + cjStatusId + " не найдено");
+        }
+        if (categories != null) {
+            for (Long categoryId : new LinkedHashSet<>(categories)) {
+                if (categoryId == null) {
+                    continue;
+                }
+                if (!cjCategoryRepository.existsById(categoryId)) {
+                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
+                }
+            }
+        }
+    }
+
+    @Transactional
+    public void softDeleteDraft(Long cjId) {
+        CJ cj = cjRepository.findById(cjId).orElse(null);
+        if (cj == null || cj.getDeletedDate() != null) {
+            return;
+        }
+        cj.setDeletedDate(new Date());
+        cj.setLastModifiedDate(new Date());
+        cjRepository.save(cj);
+    }
+
+    @Transactional
+    public void patchAttributes(Long id, CjAttributesPatchDto dto, Long userId) {
+        final CjAttributesPatchDto patch = dto != null ? dto : new CjAttributesPatchDto();
+
+        CJ cj = cjRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("CJ with id " + id + " does not exist"));
+        if (cj.getDeletedDate() != null) {
+            throw new NotFoundException("CJ with id " + id + " does not exist");
+        }
+
+        validateAttributesPatch(patch, cj);
+
+        boolean changed = false;
+
+        if (patch.isNameProvided()) {
+            cj.setName(patch.getName().trim());
+            changed = true;
+        }
+        if (patch.isUserPortraitProvided()) {
+            cj.setUserPortrait(patch.getUserPortrait());
+            changed = true;
+        }
+        if (patch.isIdProductProvided()) {
+            cj.setIdProductExt(patch.getIdProduct());
+            changed = true;
+        }
+        if (patch.isBusinessOwnerProvided()) {
+            cj.setIdBusinessOwner(patch.getBusinessOwner());
+            changed = true;
+        }
+        if (patch.isCjTypeProvided()) {
+            Long typeId = patch.getCjType();
+            if (typeId == null) {
+                cj.setCjType(null);
+            } else {
+                cj.setCjType(cjTypeRepository.findById(typeId)
+                        .orElseThrow(() -> new BadRequestException("Тип CJ с id = " + typeId + " не найден")));
+            }
+            changed = true;
+        }
+        if (patch.isCjStatusProvided()) {
+            Long statusId = patch.getCjStatus();
+            if (statusId == null) {
+                cj.setCjStatus(null);
+            } else {
+                cj.setCjStatus(cjStatusRepository.findById(statusId)
+                        .orElseThrow(() -> new BadRequestException("Статус CJ с id = " + statusId + " не найден")));
+            }
+            changed = true;
+        }
+        if (patch.isDateStartPlanProvided()) {
+            cj.setDateStartPlan(toSqlDate(patch.getDateStartPlan()));
+            changed = true;
+        }
+        if (patch.isDateEndPlanProvided()) {
+            cj.setDateEndPlan(toSqlDate(patch.getDateEndPlan()));
+            changed = true;
+        }
+        if (patch.isUserStoryProvided()) {
+            cj.setUserStory(patch.getUserStory());
+            changed = true;
+        }
+        if (patch.isDashboardLinkProvided()) {
+            cj.setDashboardLink(patch.getDashboardLink());
+            changed = true;
+        }
+        if (patch.isTagsProvided()) {
+            processTags(cj, patch.getTags());
+            changed = true;
+        }
+        if (patch.isTechOwnersProvided()) {
+            syncTechOwnersWithAudit(cj.getId(), patch.getTechOwners(), userId);
+        }
+        if (patch.isCategoriesProvided()) {
+            syncCategoriesWithAudit(cj.getId(), patch.getCategories(), userId);
+        }
+
+        if (changed) {
+            cj.setLastModifiedDate(new Date());
+            cjRepository.save(cj);
+        }
+    }
+
+    private void validateAttributesPatch(CjAttributesPatchDto dto, CJ cj) {
+        if (dto.isNameProvided() && (dto.getName() == null || dto.getName().trim().isEmpty())) {
+            throw new BadRequestException("Поле name не может быть пустым");
+        }
+
+        LocalDate effectiveStart = dto.isDateStartPlanProvided()
+                ? dto.getDateStartPlan()
+                : toLocalDate(cj.getDateStartPlan());
+        LocalDate effectiveEnd = dto.isDateEndPlanProvided()
+                ? dto.getDateEndPlan()
+                : toLocalDate(cj.getDateEndPlan());
+        if (effectiveStart != null && effectiveEnd != null && effectiveEnd.isBefore(effectiveStart)) {
+            throw new BadRequestException("dateEndPlan не может быть раньше dateStartPlan");
+        }
+
+        if (dto.isCjTypeProvided() && dto.getCjType() != null
+                && !cjTypeRepository.existsById(dto.getCjType())) {
+            throw new BadRequestException("Тип CJ с id = " + dto.getCjType() + " не найден");
+        }
+        if (dto.isCjStatusProvided() && dto.getCjStatus() != null
+                && !cjStatusRepository.existsById(dto.getCjStatus())) {
+            throw new BadRequestException("Статус CJ с id = " + dto.getCjStatus() + " не найден");
+        }
+
+        if (dto.isBusinessOwnerProvided() && dto.getBusinessOwner() != null
+                && !userClient.userExists(dto.getBusinessOwner())) {
+            throw new BadRequestException("Указан несуществующий пользователь в поле бизнес ответственный");
+        }
+
+        if (dto.isTechOwnersProvided() && dto.getTechOwners() != null && !dto.getTechOwners().isEmpty()) {
+            List<Long> unique = dto.getTechOwners().stream()
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            dto.setTechOwners(unique);
+            if (unique.size() != userClient.getUsersByIds(unique).size()) {
+                throw new BadRequestException("Указан несуществующий пользователь в поле тех. ответственный");
+            }
+        }
+
+        if (dto.isCategoriesProvided() && dto.getCategories() != null) {
+            for (Long categoryId : new LinkedHashSet<>(dto.getCategories())) {
+                if (categoryId == null) {
+                    continue;
+                }
+                if (!cjCategoryRepository.existsById(categoryId)) {
+                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
+                }
+            }
+        }
+    }
+
+    private void syncCategoriesWithAudit(Long cjId, List<Long> categories, Long userId) {
+        List<Long> desired = categories == null
+                ? List.of()
+                : categories.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+
+        List<CJCategoryRelation> existing = cjCategoryRelationRepository.findAllByCjId(cjId);
+        Set<Long> existingIds = existing.stream()
+                .map(CJCategoryRelation::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<Long> desiredSet = new LinkedHashSet<>(desired);
+
+        List<CJCategoryRelation> toDelete = existing.stream()
+                .filter(row -> row.getCategoryId() == null || !desiredSet.contains(row.getCategoryId()))
+                .collect(Collectors.toList());
+        if (!toDelete.isEmpty()) {
+            cjCategoryRelationRepository.deleteAll(toDelete);
+        }
+
+        List<CJCategoryRelation> toAdd = desired.stream()
+                .filter(id -> !existingIds.contains(id))
+                .map(id -> {
+                    CJCategoryRelation relation = new CJCategoryRelation();
+                    relation.setCjId(cjId);
+                    relation.setCategoryId(id);
+                    return relation;
+                })
+                .collect(Collectors.toList());
+        if (!toAdd.isEmpty()) {
+            cjCategoryRelationRepository.saveAll(toAdd);
+        }
+
+        Set<Long> removed = existingIds.stream()
+                .filter(id -> !desiredSet.contains(id))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Long> added = desiredSet.stream()
+                .filter(id -> !existingIds.contains(id))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!added.isEmpty() || !removed.isEmpty()) {
+            log.info("CJ attributes categories diff: cjId={}, source=API, changed_by={}, added={}, removed={}",
+                    cjId, userId, added, removed);
+        }
+    }
+
+    private void syncTechOwnersWithAudit(Long cjId, List<Long> techOwners, Long userId) {
+        List<Long> desired = techOwners == null
+                ? List.of()
+                : techOwners.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+
+        List<CJTechOwner> existing = cjTechOwnerRepository.findAllByCj_Id(cjId);
+        Set<Long> existingIds = existing.stream()
+                .map(CJTechOwner::getIdUserProfile)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<Long> desiredSet = new LinkedHashSet<>(desired);
+
+        List<CJTechOwner> toDelete = existing.stream()
+                .filter(row -> row.getIdUserProfile() == null || !desiredSet.contains(row.getIdUserProfile()))
+                .collect(Collectors.toList());
+        if (!toDelete.isEmpty()) {
+            cjTechOwnerRepository.deleteAll(toDelete);
+        }
+
+        List<CJTechOwner> toAdd = desired.stream()
+                .filter(id -> !existingIds.contains(id))
+                .map(id -> CJTechOwner.builder()
+                        .cj(CJ.builder().id(cjId).build())
+                        .idUserProfile(id)
+                        .build())
+                .collect(Collectors.toList());
+        if (!toAdd.isEmpty()) {
+            cjTechOwnerRepository.saveAll(toAdd);
+        }
+
+        Set<Long> removed = existingIds.stream()
+                .filter(id -> !desiredSet.contains(id))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Long> added = desiredSet.stream()
+                .filter(id -> !existingIds.contains(id))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!added.isEmpty() || !removed.isEmpty()) {
+            log.info("CJ attributes techOwners diff: cjId={}, source=API, changed_by={}, added={}, removed={}",
+                    cjId, userId, added, removed);
+        }
+    }
+
+    private static Date toSqlDate(LocalDate value) {
+        return value == null ? null : java.sql.Date.valueOf(value);
+    }
+
+    private static LocalDate toLocalDate(Date value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof java.sql.Date) {
+            return ((java.sql.Date) value).toLocalDate();
+        }
+        return new java.sql.Date(value.getTime()).toLocalDate();
+    }
+
+    private void validateBpmnCreateForm(CjBpmnCreateForm form) {
+        if (form == null || form.getName() == null || form.getName().trim().isEmpty()) {
+            throw new BadRequestException("Поле name не может быть пустым");
+        }
+        validateClassificationOnCreate(
+                form.getCjType(), form.getCjStatus(),
+                form.getDateStartPlan(), form.getDateEndPlan(),
+                form.getCategories());
+        if (form.getBusinessOwner() != null && !userClient.userExists(form.getBusinessOwner())) {
+            throw new BadRequestException("Указан несуществующий пользователь в поле бизнес ответственный");
+        }
+        if (form.getTechOwners() != null && !form.getTechOwners().isEmpty()) {
+            List<Long> unique = form.getTechOwners().stream()
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            form.setTechOwners(unique);
+            if (unique.size() != userClient.getUsersByIds(unique).size()) {
+                throw new BadRequestException("Указан несуществующий пользователь в поле тех. ответственный");
+            }
+        }
+    }
+
+    private void persistCategoriesIfProvided(Long cjId, List<Long> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return;
+        }
+        List<Long> desired = categories.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Set<Long> existing = cjCategoryRelationRepository.findAllByCjId(cjId).stream()
+                .map(CJCategoryRelation::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        List<CJCategoryRelation> toAdd = desired.stream()
+                .filter(id -> !existing.contains(id))
+                .map(id -> {
+                    CJCategoryRelation relation = new CJCategoryRelation();
+                    relation.setCjId(cjId);
+                    relation.setCategoryId(id);
+                    return relation;
+                })
+                .collect(Collectors.toList());
+        if (!toAdd.isEmpty()) {
+            cjCategoryRelationRepository.saveAll(toAdd);
+        }
     }
 
     private String generateUniqueIdent(Long id) {
@@ -216,7 +619,7 @@ public class CJService {
         cj.setLastModifiedDate(new Date(System.currentTimeMillis()));
         cj = cjRepository.save(cj);
 
-        return modelMapper.map(cj, CjResponseDto.class);
+        return buildCjResponseWithOwners(cj);
     }
 
     @Transactional
@@ -243,8 +646,11 @@ public class CJService {
             }
         }
 
+        validateProductCjClassificationPatch(cjDto, cj);
+
         boolean changed = false;
         boolean ownersChanged = false;
+        boolean categoriesChanged = false;
 
         if (cjDto.getName() != null && !cjDto.getName().equals(cj.getName())) {
             cj.setName(cjDto.getName());
@@ -293,16 +699,118 @@ public class CJService {
             ownersChanged = true;
         }
 
-        if (!changed && !ownersChanged) {
+        if (cjDto.isCjTypeProvided()) {
+            Long typeId = cjDto.getCjType();
+            if (typeId == null) {
+                if (cj.getCjType() != null) {
+                    cj.setCjType(null);
+                    changed = true;
+                }
+            } else {
+                CJType type = cjTypeRepository.findById(typeId)
+                        .orElseThrow(() -> new BadRequestException(
+                                "Значение типа/статуса с id = " + typeId + " не найдено"));
+                if (!Objects.equals(
+                        cj.getCjType() == null ? null : cj.getCjType().getId(),
+                        typeId)) {
+                    cj.setCjType(type);
+                    changed = true;
+                }
+            }
+        }
+
+        if (cjDto.isCjStatusProvided()) {
+            Long statusId = cjDto.getCjStatus();
+            if (statusId == null) {
+                if (cj.getCjStatus() != null) {
+                    cj.setCjStatus(null);
+                    changed = true;
+                }
+            } else {
+                CJStatus status = cjStatusRepository.findById(statusId)
+                        .orElseThrow(() -> new BadRequestException(
+                                "Значение типа/статуса с id = " + statusId + " не найдено"));
+                if (!Objects.equals(
+                        cj.getCjStatus() == null ? null : cj.getCjStatus().getId(),
+                        statusId)) {
+                    cj.setCjStatus(status);
+                    changed = true;
+                }
+            }
+        }
+
+        if (cjDto.isDateStartPlanProvided()) {
+            Date newStart = toSqlDate(cjDto.getDateStartPlan());
+            if (!Objects.equals(toLocalDate(cj.getDateStartPlan()), cjDto.getDateStartPlan())) {
+                cj.setDateStartPlan(newStart);
+                changed = true;
+            }
+        }
+
+        if (cjDto.isDateEndPlanProvided()) {
+            Date newEnd = toSqlDate(cjDto.getDateEndPlan());
+            if (!Objects.equals(toLocalDate(cj.getDateEndPlan()), cjDto.getDateEndPlan())) {
+                cj.setDateEndPlan(newEnd);
+                changed = true;
+            }
+        }
+
+        if (cjDto.isUserStoryProvided()) {
+            if (!Objects.equals(cj.getUserStory(), cjDto.getUserStory())) {
+                cj.setUserStory(cjDto.getUserStory());
+                changed = true;
+            }
+        }
+
+        if (cjDto.isCategoriesProvided()) {
+            syncCategoriesWithAudit(cj.getId(), cjDto.getCategories(), null);
+            categoriesChanged = true;
+        }
+
+        if (!changed && !ownersChanged && !categoriesChanged) {
             return buildCjResponseWithOwners(cj);
         }
 
-        if (changed) {
+        if (changed || categoriesChanged) {
             cj.setLastModifiedDate(new Date(System.currentTimeMillis()));
             cj = cjRepository.save(cj);
         }
 
         return buildCjResponseWithOwners(cj);
+    }
+
+    private void validateProductCjClassificationPatch(CJTagsDto dto, CJ cj) {
+        LocalDate effectiveStart = dto.isDateStartPlanProvided()
+                ? dto.getDateStartPlan()
+                : toLocalDate(cj.getDateStartPlan());
+        LocalDate effectiveEnd = dto.isDateEndPlanProvided()
+                ? dto.getDateEndPlan()
+                : toLocalDate(cj.getDateEndPlan());
+        if (effectiveStart != null && effectiveEnd != null && effectiveEnd.isBefore(effectiveStart)) {
+            throw new BadRequestException("Дата вывода из эксплуатации не может быть раньше даты ввода");
+        }
+
+        if (dto.isCjTypeProvided() && dto.getCjType() != null
+                && !cjTypeRepository.existsById(dto.getCjType())) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + dto.getCjType() + " не найдено");
+        }
+        if (dto.isCjStatusProvided() && dto.getCjStatus() != null
+                && !cjStatusRepository.existsById(dto.getCjStatus())) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + dto.getCjStatus() + " не найдено");
+        }
+
+        if (dto.isCategoriesProvided() && dto.getCategories() != null) {
+            for (Long categoryId : new LinkedHashSet<>(dto.getCategories())) {
+                if (categoryId == null) {
+                    continue;
+                }
+                if (!cjCategoryRepository.existsById(categoryId)) {
+                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
+                }
+            }
+        }
     }
 
     private void syncTechOwners(Long cjId, List<Long> techOwners) {
@@ -353,7 +861,17 @@ public class CJService {
                 .distinct()
                 .collect(Collectors.toList());
         dto.setTechOwners(techOwners);
+        fillClassificationOnResponse(dto, cj);
         return dto;
+    }
+
+    private void fillClassificationOnResponse(CjResponseDto dto, CJ cj) {
+        dto.setCjType(toCjTypeDto(cj.getCjType()));
+        dto.setCjStatus(toCjStatusDto(cj.getCjStatus()));
+        dto.setDateStartPlan(toLocalDate(cj.getDateStartPlan()));
+        dto.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
+        dto.setUserStory(cj.getUserStory());
+        dto.setCategories(loadCategories(cj.getId()));
     }
 
     @Transactional
@@ -460,6 +978,12 @@ public class CJService {
                 .stream()
                 .map(link -> LinkDTO.builder().descr(link.getDescr()).url(link.getUrl()).build())
                 .collect(Collectors.toList()));
+        cjFullDtoV3.setCjType(toCjTypeDto(cj.getCjType()));
+        cjFullDtoV3.setCjStatus(toCjStatusDto(cj.getCjStatus()));
+        cjFullDtoV3.setDateStartPlan(toLocalDate(cj.getDateStartPlan()));
+        cjFullDtoV3.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
+        cjFullDtoV3.setUserStory(cj.getUserStory());
+        cjFullDtoV3.setCategories(loadCategories(id));
         biStepImplementationsService.enrich(cjFullDtoV3);
         int biCount = cjFullDtoV3.getSteps() == null ? 0 : cjFullDtoV3.getSteps().stream()
                 .mapToInt(step -> step.getBi() == null ? 0 : step.getBi().size())
@@ -559,6 +1083,217 @@ public class CJService {
                 .filter(cj -> cj.getDeletedDate() == null)
                 .map(cj -> modelMapper.map(cj, CjResponseDtoV2.class))
                 .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public CjPageDto getAllv3(Long idProduct, String sample, String search, Boolean bpmn, Boolean hasDashboard,
+                              List<String> tags, List<Long> categories, String limitRaw, String offsetRaw) {
+        Integer limit = parseLimit(limitRaw);
+        int offset = parseOffset(offsetRaw);
+        List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories);
+        List<CJ> page = slice(selected, limit, offset);
+        List<CjResponseDtoV2> items = page.stream()
+                .map(this::toListItemV2)
+                .collect(Collectors.toList());
+        return new CjPageDto(selected.size(), items);
+    }
+
+    private CjResponseDtoV2 toListItemV2(CJ cj) {
+        CjResponseDtoV2 dto = modelMapper.map(cj, CjResponseDtoV2.class);
+        dto.setCjType(toCjTypeDto(cj.getCjType()));
+        dto.setCjStatus(toCjStatusDto(cj.getCjStatus()));
+        dto.setDateStartPlan(toLocalDate(cj.getDateStartPlan()));
+        dto.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
+        dto.setUserStory(cj.getUserStory());
+        dto.setCategories(loadCategories(cj.getId()));
+        return dto;
+    }
+
+    private static CjTypeDto toCjTypeDto(CJType type) {
+        if (type == null) {
+            return null;
+        }
+        return new CjTypeDto(type.getId(), type.getCode(), type.getName());
+    }
+
+    private static CjStatusDto toCjStatusDto(CJStatus status) {
+        if (status == null) {
+            return null;
+        }
+        return new CjStatusDto(status.getId(), status.getCode(), status.getName());
+    }
+
+    private List<CJ> selectV3(Long idProduct, String sample, String search, Boolean bpmn,
+                              Boolean hasDashboard, List<String> tags, List<Long> categories) {
+        List<CJ> found = findForListBySearch(search);
+        if ("PUBLIC".equals(sample)) {
+            found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
+        } else if ("DRAFT".equals(sample)) {
+            found = found.stream().filter(CJ::isBDraft).collect(Collectors.toList());
+        }
+        Set<String> tagFilter = normalizeTagFilter(tags);
+        Set<Long> categoryCjIds = resolveCategoryCjIds(categories);
+        return found.stream()
+                .filter(cj -> idProduct == null || Objects.equals(cj.getIdProductExt(), idProduct))
+                .filter(cj -> cj.getDeletedDate() == null)
+                .filter(cj -> matchesBpmn(cj, bpmn))
+                .filter(cj -> matchesHasDashboard(cj, hasDashboard))
+                .filter(cj -> matchesTags(cj, tagFilter))
+                .filter(cj -> matchesCategories(cj, categoryCjIds))
+                .sorted(Comparator.comparing(CJ::getId).reversed())
+                .collect(Collectors.toList());
+    }
+
+    private static Set<String> normalizeTagFilter(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return Set.of();
+        }
+        return tags.stream()
+                .filter(Objects::nonNull)
+                .filter(tag -> !tag.isEmpty())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private Set<Long> resolveCategoryCjIds(List<Long> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return null;
+        }
+        List<Long> requested = categories.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (requested.isEmpty()) {
+            return null;
+        }
+        Set<Long> intersection = null;
+        for (Long categoryId : requested) {
+            Set<Long> expanded = expandCategorySubtree(List.of(categoryId));
+            if (expanded.isEmpty()) {
+                return Set.of();
+            }
+            Set<Long> cjIds = new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(expanded));
+            if (intersection == null) {
+                intersection = cjIds;
+            } else {
+                intersection.retainAll(cjIds);
+            }
+            if (intersection.isEmpty()) {
+                return Set.of();
+            }
+        }
+        return intersection == null ? Set.of() : intersection;
+    }
+
+    private Set<Long> expandCategorySubtree(List<Long> categoryIds) {
+        Set<Long> expanded = new LinkedHashSet<>();
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        for (Long id : categoryIds) {
+            if (id != null && expanded.add(id)) {
+                queue.add(id);
+            }
+        }
+        while (!queue.isEmpty()) {
+            Long parentId = queue.poll();
+            List<Long> children = cjCategoryRepository.findIdsByParentId(parentId);
+            if (children == null) {
+                continue;
+            }
+            for (Long childId : children) {
+                if (childId != null && expanded.add(childId)) {
+                    queue.add(childId);
+                }
+            }
+        }
+        return expanded;
+    }
+
+    private List<CjCategoryDto> loadCategories(Long cjId) {
+        List<CJCategory> categories = cjCategoryRepository.findAllByCjIdOrderByIdAsc(cjId);
+        if (categories == null || categories.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return categories.stream()
+                .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
+                .collect(Collectors.toList());
+    }
+
+    private static boolean matchesBpmn(CJ cj, Boolean bpmn) {
+        if (bpmn == null) {
+            return true;
+        }
+        return bpmn.equals(Boolean.TRUE.equals(cj.getBpmn()));
+    }
+
+    private static boolean matchesHasDashboard(CJ cj, Boolean hasDashboard) {
+        if (!Boolean.TRUE.equals(hasDashboard)) {
+            return true;
+        }
+        String link = cj.getDashboardLink();
+        return link != null && !link.isBlank();
+    }
+
+    private static boolean matchesTags(CJ cj, Set<String> tagFilter) {
+        if (tagFilter.isEmpty()) {
+            return true;
+        }
+        Set<CJTag> cjTags = cj.getTags();
+        if (cjTags == null || cjTags.isEmpty()) {
+            return false;
+        }
+        return cjTags.stream()
+                .map(CJTag::getName)
+                .anyMatch(tagFilter::contains);
+    }
+
+    private static boolean matchesCategories(CJ cj, Set<Long> categoryCjIds) {
+        if (categoryCjIds == null) {
+            return true;
+        }
+        return cj.getId() != null && categoryCjIds.contains(cj.getId());
+    }
+
+    private List<CJ> slice(List<CJ> selected, Integer limit, int offset) {
+        if (offset >= selected.size()) {
+            return List.of();
+        }
+        int to = limit == null
+                ? selected.size()
+                : (int) Math.min(selected.size(), (long) offset + limit);
+        return new ArrayList<>(selected.subList(offset, to));
+    }
+
+    private Integer parseLimit(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        int value = parseWholeNumber(raw, "limit должен быть целым числом от 1");
+        if (value < 1) {
+            throw new BadRequestException("limit должен быть целым числом от 1");
+        }
+        return value;
+    }
+
+    private int parseOffset(String raw) {
+        if (raw == null) {
+            return 0;
+        }
+        int value = parseWholeNumber(raw, "offset должен быть целым числом от 0");
+        if (value < 0) {
+            throw new BadRequestException("offset должен быть целым числом от 0");
+        }
+        return value;
+    }
+
+    private int parseWholeNumber(String raw, String message) {
+        String value = raw.trim();
+        if (!value.matches("[+-]?\\d+")) {
+            throw new BadRequestException(message);
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new BadRequestException(message);
+        }
     }
 
     private List<CJ> findForListBySearch(String search) {

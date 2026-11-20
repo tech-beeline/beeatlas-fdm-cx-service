@@ -8,6 +8,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.sql.Date;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,4 +57,18 @@ public class CJFullDtoV3 {
     private Set<String> tags = new HashSet<>();
 
     private List<LinkDTO> link;
+
+    private CjTypeDto cjType;
+
+    private CjStatusDto cjStatus;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateStartPlan;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateEndPlan;
+
+    private String userStory;
+
+    private List<CjCategoryDto> categories = new ArrayList<>();
 }

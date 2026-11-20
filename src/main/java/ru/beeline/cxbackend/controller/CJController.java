@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import ru.beeline.cxbackend.annotation.ApiErrorCodes;
 import ru.beeline.cxbackend.annotation.ApiStandardErrors;
 import ru.beeline.cxbackend.annotation.CustomHeaders;
@@ -30,6 +31,7 @@ import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.service.CJService;
 import ru.beeline.cxbackend.service.CJimportFromBpmnService;
 import ru.beeline.cxbackend.service.CjAlertsService;
+import ru.beeline.cxbackend.service.CjBpmnCreateService;
 import ru.beeline.cxbackend.service.CjE2eService;
 
 import java.util.List;
@@ -51,6 +53,9 @@ public class CJController {
 
     @Autowired
     private CJimportFromBpmnService cJimportFromBpmnService;
+
+    @Autowired
+    private CjBpmnCreateService cjBpmnCreateService;
 
     @Autowired
     private CjAlertsService cjAlertsService;
@@ -158,12 +163,50 @@ public class CJController {
         return cjService.getAllv2(idProduct, sample, search);
     }
 
+    @GetMapping("/api/cx/v3/product/cj")
+    @ApiStandardErrors
+    @ApiErrorCodes({400})
+    @Operation(
+            summary = "Список CJ (v3)",
+            description = "Список CJ с пагинацией. Сначала применяются фильтры (И), затем срез. "
+                    + "search — подстрока без учёта регистра по name, uniqueIdent и id; "
+                    + "пустой или из пробелов не фильтрует. "
+                    + "bpmn=true — только BPMN; bpmn=false — только BEEATLAS; без параметра — все. "
+                    + "hasDashboard=true — только с непустым dashboardLink. "
+                    + "tags — ИЛИ по точным именам тегов; categories — И по id категорий "
+                    + "(CJ должен быть связан со всеми переданными; у каждого id раскрываются потомки в дереве). "
+                    + "В каждом элементе items — categories, cjType, cjStatus, dateStartPlan, dateEndPlan, userStory."
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Срез списка CJ и общее число отобранных",
+            content = @Content(schema = @Schema(implementation = CjPageDto.class))
+    )
+    public CjPageDto getCJv3(@RequestParam(name = "product-id", required = false) Long idProduct,
+                             @RequestParam(required = false, defaultValue = "ALL") String sample,
+                             @Parameter(
+                                     description = "Необязательный поиск по подстроке без учёта регистра одновременно "
+                                             + "по name, uniqueIdent и id (строковое представление). "
+                                             + "Пробелы по краям обрезаются; пустое значение не фильтрует."
+                             )
+                             @RequestParam(required = false, defaultValue = "") String search,
+                             @RequestParam(required = false) Boolean bpmn,
+                             @RequestParam(required = false) Boolean hasDashboard,
+                             @RequestParam(required = false) List<String> tags,
+                             @RequestParam(required = false) List<Long> categories,
+                             @RequestParam(required = false) String limit,
+                             @RequestParam(required = false) String offset) {
+        return cjService.getAllv3(idProduct, sample, search, bpmn, hasDashboard, tags, categories, limit, offset);
+    }
+
     @ApiStandardErrors
     @ApiErrorCodes({400, 401, 403, 404, 502, 500})
     @GetMapping("/api/cx/v2/product/cj/{id}")
     @Operation(
             summary = "Получение CJ по id (v2)",
-            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases.")
+            description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases. "
+                    + "В ответе также categories (id, name, parentId) и атрибуты классификации: "
+                    + "cjType, cjStatus, dateStartPlan, dateEndPlan, userStory.")
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",
@@ -191,6 +234,31 @@ public class CJController {
     }
 
     @CustomHeaders
+    @PostMapping(value = "/api/cx/v1/bpmn/cj", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ApiStandardErrors
+    @ApiErrorCodes({400, 401, 403, 502, 500})
+    @Operation(
+            summary = "Атомарное создание CJ из BPMN-файла",
+            description = "Принимает multipart: file (.bpmn, до 200 КБ) + атрибуты карточки "
+                    + "(включая cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories). "
+                    + "Сначала валидирует BPMN, затем создаёт черновик (bpmn=true), сохраняет файл в doc-service "
+                    + "и применяет структуру. Невалидный файл не создаёт сущностей. "
+                    + "Ответ — { id }. Требуется право EDIT_ARTIFACT; роль СХ не проверяется."
+    )
+    @ApiResponse(
+            responseCode = "201",
+            description = "CJ создан",
+            content = @Content(schema = @Schema(implementation = CjIdResponseDto.class))
+    )
+    public ResponseEntity<CjIdResponseDto> createCjFromBpmnFile(
+            @RequestPart("file") MultipartFile file,
+            @ModelAttribute CjBpmnCreateForm form,
+            @RequestHeader(value = USER_ID_HEADER) Long userId) {
+        CjIdResponseDto body = cjBpmnCreateService.createFromBpmnFile(file, form, userId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    }
+
+    @CustomHeaders
     @PatchMapping("/api/cx/v1/bpmn/cj/{id}")
     @ResponseBody
     @ApiStandardErrors
@@ -210,14 +278,35 @@ public class CJController {
     @ResponseBody
     @ApiStandardErrors
     @Operation(
-            summary = "Создание CJ из BPMN",
-            description = "Создаёт CJ для продукта на основании BPMN (document-service). Требуется доступ к продукту."
+            summary = "Применение BPMN к существующему CJ",
+            description = "Применяет BPMN из document-service к уже созданному CJ."
     )
-    @ApiResponse(responseCode = "200", description = "CJ создан из BPMN")
+    @ApiResponse(responseCode = "200", description = "Структура BPMN применена к CJ")
     public ResponseEntity<Void> createCJ(@PathVariable Long id,
                                          @RequestHeader(value = USER_ID_HEADER) Long userId) {
         cJimportFromBpmnService.importFromBpmnCreate(id, userId);
         return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @CustomHeaders
+    @PatchMapping("/api/cx/v1/cj/{id}/attributes")
+    @ApiStandardErrors
+    @ApiErrorCodes({400, 401, 403, 404, 500})
+    @Operation(
+            summary = "Частичное обновление атрибутов карточки CJ",
+            description = "Обновляет атрибуты карточки (name, user_portrait, тип, статус, даты, user story, "
+                    + "категории, теги, владельцы, продукт, дашборд) без проверки роли СХ. "
+                    + "Состав CJ (этапы, входящие BI) не меняется. "
+                    + "Отсутствие поля — не менять; categories/techOwners: [] снимает все привязки. "
+                    + "Требуется право EDIT_ARTIFACT."
+    )
+    @ApiResponse(responseCode = "200", description = "Атрибуты обновлены")
+    public ResponseEntity<Void> patchCjAttributes(
+            @PathVariable Long id,
+            @RequestBody(required = false) CjAttributesPatchDto body,
+            @RequestHeader(value = USER_ID_HEADER) Long userId) {
+        cjService.patchAttributes(id, body, userId);
+        return ResponseEntity.ok().build();
     }
 
     @CustomHeaders
@@ -226,7 +315,11 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Создание CJ",
-            description = "Создаёт CJ. Продукт (`id_product` в теле) необязателен. Автор берётся из `user-id`. Требуется право `CREATE_ARTIFACT`."
+            description = "Создаёт CJ ручной нотации. Продукт (`id_product` в теле) необязателен. Автор берётся из `user-id`. "
+                    + "Опционально принимает классификацию: cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories. "
+                    + "categories пустой или отсутствует — CJ без категорий. "
+                    + "В ответе — созданный CJ с атрибутами классификации. "
+                    + "Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR)."
     )
     @ApiResponse(
             responseCode = "200",
@@ -274,7 +367,11 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Частичное обновление CJ (PATCH)",
-            description = "Частично обновляет атрибуты CJ. Если CJ опубликован — вернёт 409. Требуется право `EDIT_ARTIFACT`."
+            description = "Частично обновляет атрибуты карточки ручной нотации: name, user_portrait, продукт, draft, "
+                    + "теги, владельцы, а также классификацию — cjType, cjStatus, dateStartPlan, dateEndPlan, "
+                    + "userStory, categories. Отсутствие поля — не менять; null для скаляров — очистить; "
+                    + "categories: [] снимает все привязки. Состав CJ (этапы, BI) не меняется. "
+                    + "Если CJ опубликован — 409. Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR)."
     )
     @ApiResponse(
             responseCode = "200",

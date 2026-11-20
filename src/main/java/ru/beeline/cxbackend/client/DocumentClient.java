@@ -7,14 +7,23 @@ package ru.beeline.cxbackend.client;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+import ru.beeline.cxbackend.dto.DocIdDTO;
 import ru.beeline.cxbackend.dto.DocumentationTypeDTO;
+import ru.beeline.cxbackend.exception.BadGatewayException;
+import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 
 import java.util.List;
@@ -95,6 +104,60 @@ public class DocumentClient {
         } catch (Exception e) {
             log.error("Exception occurred: ", e);
             throw e;
+        }
+    }
+
+    public DocIdDTO uploadCjBpmn(byte[] content, String fileName, Long targetId, Long userId) {
+        if (content == null || content.length == 0) {
+            throw new BadRequestException("Файл BPMN пуст");
+        }
+        if (targetId == null) {
+            throw new BadRequestException("Не передан targetId для загрузки BPMN");
+        }
+        String safeName = (fileName == null || fileName.isBlank()) ? "upload.bpmn" : fileName;
+        String url = UriComponentsBuilder
+                .fromHttpUrl(documentServiceUrl + "/api/v1/documents/CJ_BPMN/bpmn")
+                .queryParam("targetId", targetId)
+                .toUriString();
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+            if (userId != null) {
+                headers.set(USER_ID_HEADER, userId.toString());
+            }
+            headers.set(HttpHeaders.CONTENT_DISPOSITION, safeName);
+
+            ByteArrayResource fileResource = new ByteArrayResource(content) {
+                @Override
+                public String getFilename() {
+                    return safeName;
+                }
+            };
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", fileResource);
+
+            HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
+            log.info("upload CJ BPMN: {}, size={}", url, content.length);
+            ResponseEntity<DocIdDTO> response = restTemplate.exchange(url, HttpMethod.POST, entity, DocIdDTO.class);
+            DocIdDTO dto = response.getBody();
+            if (dto == null || dto.getDocId() == null) {
+                throw new BadGatewayException("Сервис документов вернул пустой docId");
+            }
+            return dto;
+        } catch (HttpClientErrorException.BadRequest e) {
+            throw new BadRequestException(e.getResponseBodyAsString() == null || e.getResponseBodyAsString().isBlank()
+                    ? "Ошибка загрузки BPMN в document-service"
+                    : e.getResponseBodyAsString());
+        } catch (HttpClientErrorException.NotFound e) {
+            throw new NotFoundException("Тип документации CJ_BPMN не найден");
+        } catch (BadRequestException | NotFoundException | BadGatewayException e) {
+            throw e;
+        } catch (HttpServerErrorException e) {
+            log.error("document-service 5xx при загрузке BPMN: {}", e.getMessage(), e);
+            throw new BadGatewayException("Сервис документов недоступен", e);
+        } catch (Exception e) {
+            log.error("Ошибка загрузки BPMN в document-service: {}", e.getMessage(), e);
+            throw new BadGatewayException("Сервис документов недоступен", e);
         }
     }
 }

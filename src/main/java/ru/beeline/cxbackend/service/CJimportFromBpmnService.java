@@ -107,6 +107,14 @@ public class CJimportFromBpmnService {
     public void validateByDocId(Long docId, Long userId) {
         log.info("BPMN validate: начало, docId={}, userId={}", docId, userId);
         byte[] content = downloadBpmnForValidate(docId, userId);
+        validateFromBytes(content);
+        log.info("BPMN validate: успешно, docId={}", docId);
+    }
+
+    public void validateFromBytes(byte[] content) {
+        if (content == null || content.length == 0) {
+            throw new BadRequestException("Файл BPMN пуст");
+        }
         validateDiagramStructure(content);
         ProcessCJ processCJ;
         try {
@@ -120,8 +128,26 @@ public class CJimportFromBpmnService {
             throw new BadRequestException("Ошибка разбора BPMN: "
                     + (e.getMessage() == null ? "неизвестная ошибка" : e.getMessage()));
         }
+        filterPlaceholderStages(processCJ);
         validateParsedModel(processCJ);
-        log.info("BPMN validate: успешно, docId={}", docId);
+    }
+
+    private void filterPlaceholderStages(ProcessCJ processCJ) {
+        if (processCJ.getCollapsedSubProcesses() == null) {
+            return;
+        }
+        processCJ.collapsedSubProcesses = processCJ.getCollapsedSubProcesses().stream()
+                .filter(stage -> !isPlaceholderStage(stage))
+                .collect(Collectors.toList());
+    }
+
+    private static boolean isPlaceholderStage(CollapsedSubProcess stage) {
+        if (stage == null) {
+            return true;
+        }
+        boolean placeholderName = stage.name != null && "Название этапа".equals(stage.name.trim());
+        boolean noBi = stage.getBiElements() == null || stage.getBiElements().isEmpty();
+        return placeholderName && noBi;
     }
 
     private byte[] downloadBpmnForValidate(Long docId, Long userId) {
@@ -309,6 +335,7 @@ public class CJimportFromBpmnService {
     }
 
     private void saveElements(ProcessCJ processCJ, long id, CJ cj, Long userId) {
+        filterPlaceholderStages(processCJ);
         List<BiStepTypeEnum> biStepTypeEnums = biStepTypeEnumRepository.findAll();
         for (CollapsedSubProcess stage : processCJ.getCollapsedSubProcesses()) {
             CJStep cjStep = cjStepRepository.findFirstByCjIdAndIdBpmn(id, stage.id);
@@ -367,6 +394,7 @@ public class CJimportFromBpmnService {
 
     private void saveOrUpdateElements(ProcessCJ processCJ, long id, CJ cj, Long userId) {
         log.info("start method saveOrUpdateElements");
+        filterPlaceholderStages(processCJ);
         List<BiStepTypeEnum> biStepTypeEnums = biStepTypeEnumRepository.findAll();
         cleanCjSteps(processCJ, id);
         for (CollapsedSubProcess stage : processCJ.getCollapsedSubProcesses()) {

@@ -464,6 +464,12 @@ public class BusinessInteractionService {
     public void patchBiStep(Integer id, PatchStepDto patchStepDto) {
         BiStep biStep = biStepRepository.findById(id).orElseThrow(()
                 -> new NotFoundException("BiStep с id " + id + " не найден"));
+        boolean hasSlaMetrics = patchStepDto.getLatency() != null
+                || patchStepDto.getRps() != null
+                || patchStepDto.getErrorRate() != null;
+        if (hasSlaMetrics && isUserTaskStep(biStep)) {
+            throw new BadRequestException("Для шага клиента запрещено задание SLA-метрик");
+        }
         if (patchStepDto.getErrorRate() != null) {
             biStep.setErrorRate(patchStepDto.getErrorRate());
         }
@@ -474,6 +480,11 @@ public class BusinessInteractionService {
             biStep.setLatency(patchStepDto.getLatency());
         }
         biStepRepository.save(biStep);
+    }
+
+    private boolean isUserTaskStep(BiStep biStep) {
+        return biStep.getStepType() != null
+                && "UserTask".equals(biStep.getStepType().getName());
     }
 
     @Transactional

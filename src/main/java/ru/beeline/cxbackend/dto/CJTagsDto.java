@@ -4,11 +4,13 @@
 
 package ru.beeline.cxbackend.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.Getter;
 
+import java.time.LocalDate;
 import java.util.List;
 
 
@@ -41,6 +43,28 @@ public class CJTagsDto {
     @JsonIgnore
     private boolean techOwnersProvided = false;
 
+    private Long cjType;
+    private Long cjStatus;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateStartPlan;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateEndPlan;
+    private String userStory;
+    private List<Long> categories;
+
+    @JsonIgnore
+    private boolean cjTypeProvided = false;
+    @JsonIgnore
+    private boolean cjStatusProvided = false;
+    @JsonIgnore
+    private boolean dateStartPlanProvided = false;
+    @JsonIgnore
+    private boolean dateEndPlanProvided = false;
+    @JsonIgnore
+    private boolean userStoryProvided = false;
+    @JsonIgnore
+    private boolean categoriesProvided = false;
+
     @JsonProperty("user_portrait")
     public void setUserPortrait(String userPortrait) {
         this.userPortrait = userPortrait;
@@ -65,6 +89,36 @@ public class CJTagsDto {
         this.techOwnersProvided = true;
     }
 
+    public void setCjType(Long cjType) {
+        this.cjType = cjType;
+        this.cjTypeProvided = true;
+    }
+
+    public void setCjStatus(Long cjStatus) {
+        this.cjStatus = cjStatus;
+        this.cjStatusProvided = true;
+    }
+
+    public void setDateStartPlan(LocalDate dateStartPlan) {
+        this.dateStartPlan = dateStartPlan;
+        this.dateStartPlanProvided = true;
+    }
+
+    public void setDateEndPlan(LocalDate dateEndPlan) {
+        this.dateEndPlan = dateEndPlan;
+        this.dateEndPlanProvided = true;
+    }
+
+    public void setUserStory(String userStory) {
+        this.userStory = userStory;
+        this.userStoryProvided = true;
+    }
+
+    public void setCategories(List<Long> categories) {
+        this.categories = categories;
+        this.categoriesProvided = true;
+    }
+
     public boolean isUserPortraitProvided() {
         return userPortraitProvided;
     }
@@ -79,5 +133,29 @@ public class CJTagsDto {
 
     public boolean isTechOwnersProvided() {
         return techOwnersProvided;
+    }
+
+    public boolean isCjTypeProvided() {
+        return cjTypeProvided;
+    }
+
+    public boolean isCjStatusProvided() {
+        return cjStatusProvided;
+    }
+
+    public boolean isDateStartPlanProvided() {
+        return dateStartPlanProvided;
+    }
+
+    public boolean isDateEndPlanProvided() {
+        return dateEndPlanProvided;
+    }
+
+    public boolean isUserStoryProvided() {
+        return userStoryProvided;
+    }
+
+    public boolean isCategoriesProvided() {
+        return categoriesProvided;
     }
 }

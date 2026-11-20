@@ -1,0 +1,251 @@
+/*
+ * Copyright (c) 2024 PJSC VimpelCom
+ */
+
+package ru.beeline.cxbackend.service;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.modelmapper.ModelMapper;
+import ru.beeline.cxbackend.client.UserClient;
+import ru.beeline.cxbackend.domain.cj.CJ;
+import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
+import ru.beeline.cxbackend.domain.cj.CJStatus;
+import ru.beeline.cxbackend.domain.cj.CJType;
+import ru.beeline.cxbackend.dto.CJTagsDto;
+import ru.beeline.cxbackend.dto.CjBpmnCreateForm;
+import ru.beeline.cxbackend.dto.CjResponseDto;
+import ru.beeline.cxbackend.exception.BadRequestException;
+import ru.beeline.cxbackend.mapper.BIMapper;
+import ru.beeline.cxbackend.repository.BIInCJStepRepository;
+import ru.beeline.cxbackend.repository.BusinessInteractionRepository;
+import ru.beeline.cxbackend.repository.CJCategoryRelationRepository;
+import ru.beeline.cxbackend.repository.CJCategoryRepository;
+import ru.beeline.cxbackend.repository.CJRepository;
+import ru.beeline.cxbackend.repository.CJStatusRepository;
+import ru.beeline.cxbackend.repository.CJStepRepository;
+import ru.beeline.cxbackend.repository.CJTagRepository;
+import ru.beeline.cxbackend.repository.CJTechOwnerRepository;
+import ru.beeline.cxbackend.repository.CJTypeRepository;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CJServiceCreateCJTest {
+
+    @Mock
+    private CJRepository cjRepository;
+    @Mock
+    private BusinessInteractionRepository biRepository;
+    @Mock
+    private CJStepRepository cjStepRepository;
+    @Mock
+    private BIInCJStepRepository biInCJStepRepository;
+    @Mock
+    private CJTagRepository cjTagRepository;
+    @Mock
+    private CJCategoryRelationRepository cjCategoryRelationRepository;
+    @Mock
+    private CJCategoryRepository cjCategoryRepository;
+    @Mock
+    private CJTechOwnerRepository cjTechOwnerRepository;
+    @Mock
+    private CJTypeRepository cjTypeRepository;
+    @Mock
+    private CJStatusRepository cjStatusRepository;
+    @Mock
+    private ModelMapper modelMapper;
+    @Mock
+    private BIMapper biMapper;
+    @Mock
+    private UserClient userClient;
+    @Mock
+    private BiStepImplementationsService biStepImplementationsService;
+
+    @InjectMocks
+    private CJService cjService;
+
+    @Test
+    void create_withClassification_persistsAndReturnsAttributes() {
+        when(cjTypeRepository.existsById(2L)).thenReturn(true);
+        when(cjStatusRepository.existsById(1L)).thenReturn(true);
+        CJType type = type(2L, "TARGET", "Целевая");
+        CJStatus status = status(1L, "IN_USE", "В эксплуатации");
+        when(cjTypeRepository.findById(2L)).thenReturn(Optional.of(type));
+        when(cjStatusRepository.findById(1L)).thenReturn(Optional.of(status));
+        when(cjCategoryRepository.existsById(1L)).thenReturn(true);
+        when(cjCategoryRelationRepository.findAllByCjId(any())).thenReturn(List.of());
+        when(cjTechOwnerRepository.findAllByCj_Id(any())).thenReturn(List.of());
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(42L)).thenReturn(List.of(category(1L, "Продажи", null)));
+        when(cjRepository.saveAndFlush(any(CJ.class))).thenAnswer(inv -> {
+            CJ cj = inv.getArgument(0);
+            cj.setId(42L);
+            return cj;
+        });
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("Смена тарифа");
+        dto.setCjType(2L);
+        dto.setCjStatus(1L);
+        dto.setDateStartPlan(LocalDate.of(2027, 1, 1));
+        dto.setDateEndPlan(null);
+        dto.setUserStory("Как клиент я хочу сменить тариф");
+        dto.setCategories(List.of(1L));
+
+        CjResponseDto response = cjService.createNewCJ(dto, 123L);
+
+        ArgumentCaptor<CJ> cjCaptor = ArgumentCaptor.forClass(CJ.class);
+        verify(cjRepository).saveAndFlush(cjCaptor.capture());
+        CJ saved = cjCaptor.getValue();
+        assertThat(saved.getCjType()).isSameAs(type);
+        assertThat(saved.getCjStatus()).isSameAs(status);
+        assertThat(saved.getDateStartPlan()).isEqualTo(java.sql.Date.valueOf("2027-01-01"));
+        assertThat(saved.getUserStory()).isEqualTo("Как клиент я хочу сменить тариф");
+
+        ArgumentCaptor<List<CJCategoryRelation>> relCaptor = ArgumentCaptor.forClass(List.class);
+        verify(cjCategoryRelationRepository).saveAll(relCaptor.capture());
+        assertThat(relCaptor.getValue()).extracting(CJCategoryRelation::getCategoryId).containsExactly(1L);
+
+        assertThat(response.getCjType().getId()).isEqualTo(2L);
+        assertThat(response.getCjStatus().getCode()).isEqualTo("IN_USE");
+        assertThat(response.getDateStartPlan()).isEqualTo(LocalDate.of(2027, 1, 1));
+        assertThat(response.getUserStory()).isEqualTo("Как клиент я хочу сменить тариф");
+        assertThat(response.getCategories()).hasSize(1);
+        assertThat(response.getCategories().get(0).getName()).isEqualTo("Продажи");
+    }
+
+    @Test
+    void create_withoutClassification_ok() {
+        when(cjRepository.saveAndFlush(any(CJ.class))).thenAnswer(inv -> {
+            CJ cj = inv.getArgument(0);
+            cj.setId(7L);
+            return cj;
+        });
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(cjTechOwnerRepository.findAllByCj_Id(7L)).thenReturn(List.of());
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(7L)).thenReturn(List.of());
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("Без классификации");
+
+        CjResponseDto response = cjService.createNewCJ(dto, 1L);
+
+        verify(cjCategoryRelationRepository, never()).saveAll(anyList());
+        assertThat(response.getCjType()).isNull();
+        assertThat(response.getCategories()).isEmpty();
+    }
+
+    @Test
+    void create_emptyCategories_doesNotInsertRelations() {
+        when(cjRepository.saveAndFlush(any(CJ.class))).thenAnswer(inv -> {
+            CJ cj = inv.getArgument(0);
+            cj.setId(8L);
+            return cj;
+        });
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(cjTechOwnerRepository.findAllByCj_Id(8L)).thenReturn(List.of());
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(8L)).thenReturn(List.of());
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("Пустые категории");
+        dto.setCategories(List.of());
+
+        cjService.createNewCJ(dto, 1L);
+
+        verify(cjCategoryRelationRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void create_unknownType_400() {
+        when(cjTypeRepository.existsById(99L)).thenReturn(false);
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("bad type");
+        dto.setCjType(99L);
+
+        assertThatThrownBy(() -> cjService.createNewCJ(dto, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Значение типа/статуса с id = 99 не найдено");
+    }
+
+    @Test
+    void create_dateEndBeforeStart_400() {
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("bad dates");
+        dto.setDateStartPlan(LocalDate.of(2027, 1, 10));
+        dto.setDateEndPlan(LocalDate.of(2027, 1, 1));
+
+        assertThatThrownBy(() -> cjService.createNewCJ(dto, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Дата вывода из эксплуатации не может быть раньше даты ввода");
+    }
+
+    @Test
+    void create_unknownCategory_400() {
+        when(cjCategoryRepository.existsById(99L)).thenReturn(false);
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("bad category");
+        dto.setCategories(List.of(99L));
+
+        assertThatThrownBy(() -> cjService.createNewCJ(dto, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Категория с id = 99 не найдена");
+    }
+
+    @Test
+    void createBpmnDraft_usesTzErrorMessages() {
+        CjBpmnCreateForm form = new CjBpmnCreateForm();
+        form.setName("BPMN");
+        form.setDateStartPlan(LocalDate.of(2027, 2, 1));
+        form.setDateEndPlan(LocalDate.of(2027, 1, 1));
+
+        assertThatThrownBy(() -> cjService.createBpmnDraft(form, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Дата вывода из эксплуатации не может быть раньше даты ввода");
+    }
+
+    private static CJType type(Long id, String code, String name) {
+        CJType type = new CJType();
+        type.setId(id);
+        type.setCode(code);
+        type.setName(name);
+        return type;
+    }
+
+    private static CJStatus status(Long id, String code, String name) {
+        CJStatus status = new CJStatus();
+        status.setId(id);
+        status.setCode(code);
+        status.setName(name);
+        return status;
+    }
+
+    private static CJCategory category(Long id, String name, Long parentId) {
+        CJCategory category = new CJCategory();
+        category.setId(id);
+        category.setName(name);
+        category.setParentId(parentId);
+        return category;
+    }
+}
