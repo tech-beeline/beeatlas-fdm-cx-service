@@ -1158,11 +1158,30 @@ public class CJService {
         if (categories == null || categories.isEmpty()) {
             return null;
         }
-        Set<Long> expanded = expandCategorySubtree(categories);
-        if (expanded.isEmpty()) {
-            return Set.of();
+        List<Long> requested = categories.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (requested.isEmpty()) {
+            return null;
         }
-        return new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(expanded));
+        Set<Long> intersection = null;
+        for (Long categoryId : requested) {
+            Set<Long> expanded = expandCategorySubtree(List.of(categoryId));
+            if (expanded.isEmpty()) {
+                return Set.of();
+            }
+            Set<Long> cjIds = new HashSet<>(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(expanded));
+            if (intersection == null) {
+                intersection = cjIds;
+            } else {
+                intersection.retainAll(cjIds);
+            }
+            if (intersection.isEmpty()) {
+                return Set.of();
+            }
+        }
+        return intersection == null ? Set.of() : intersection;
     }
 
     private Set<Long> expandCategorySubtree(List<Long> categoryIds) {

@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -252,19 +253,30 @@ class CJServiceGetAllV3Test {
     }
 
     @Test
-    void categories_orByRelation() {
+    void categories_andByRelation() {
         when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(
                 cj(3L, "a", null, false, null),
                 cj(2L, "b", null, false, null),
                 cj(1L, "c", null, false, null)
         ));
+        when(cjCategoryRepository.findIdsByParentId(10L)).thenReturn(List.of());
+        when(cjCategoryRepository.findIdsByParentId(20L)).thenReturn(List.of());
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
-                .thenReturn(List.of(3L, 1L));
+                .thenAnswer(invocation -> {
+                    Collection<Long> ids = invocation.getArgument(0);
+                    if (ids.contains(10L)) {
+                        return List.of(3L, 1L, 2L);
+                    }
+                    if (ids.contains(20L)) {
+                        return List.of(3L, 1L);
+                    }
+                    return List.of();
+                });
 
         CjPageDto page = page(null, "ALL", "", null, null, null, List.of(10L, 20L), null, null);
 
         assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(3L, 1L);
-        verify(cjCategoryRelationRepository).findCjIdsByCategoryIdIn(anyCollection());
+        verify(cjCategoryRelationRepository, times(2)).findCjIdsByCategoryIdIn(anyCollection());
     }
 
     @Test

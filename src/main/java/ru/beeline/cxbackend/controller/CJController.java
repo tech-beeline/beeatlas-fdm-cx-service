@@ -173,8 +173,8 @@ public class CJController {
                     + "пустой или из пробелов не фильтрует. "
                     + "bpmn=true — только BPMN; bpmn=false — только BEEATLAS; без параметра — все. "
                     + "hasDashboard=true — только с непустым dashboardLink. "
-                    + "tags — ИЛИ по точным именам тегов; categories — ИЛИ по id категорий "
-                    + "с раскрытием всех потомков в дереве. "
+                    + "tags — ИЛИ по точным именам тегов; categories — И по id категорий "
+                    + "(CJ должен быть связан со всеми переданными; у каждого id раскрываются потомки в дереве). "
                     + "В каждом элементе items — categories, cjType, cjStatus, dateStartPlan, dateEndPlan, userStory."
     )
     @ApiResponse(
