@@ -610,8 +610,11 @@ public class CJService {
             }
         }
 
+        validateProductCjClassificationPatch(cjDto, cj);
+
         boolean changed = false;
         boolean ownersChanged = false;
+        boolean categoriesChanged = false;
 
         if (cjDto.getName() != null && !cjDto.getName().equals(cj.getName())) {
             cj.setName(cjDto.getName());
@@ -660,16 +663,118 @@ public class CJService {
             ownersChanged = true;
         }
 
-        if (!changed && !ownersChanged) {
+        if (cjDto.isCjTypeProvided()) {
+            Long typeId = cjDto.getCjType();
+            if (typeId == null) {
+                if (cj.getCjType() != null) {
+                    cj.setCjType(null);
+                    changed = true;
+                }
+            } else {
+                CJType type = cjTypeRepository.findById(typeId)
+                        .orElseThrow(() -> new BadRequestException(
+                                "Значение типа/статуса с id = " + typeId + " не найдено"));
+                if (!Objects.equals(
+                        cj.getCjType() == null ? null : cj.getCjType().getId(),
+                        typeId)) {
+                    cj.setCjType(type);
+                    changed = true;
+                }
+            }
+        }
+
+        if (cjDto.isCjStatusProvided()) {
+            Long statusId = cjDto.getCjStatus();
+            if (statusId == null) {
+                if (cj.getCjStatus() != null) {
+                    cj.setCjStatus(null);
+                    changed = true;
+                }
+            } else {
+                CJStatus status = cjStatusRepository.findById(statusId)
+                        .orElseThrow(() -> new BadRequestException(
+                                "Значение типа/статуса с id = " + statusId + " не найдено"));
+                if (!Objects.equals(
+                        cj.getCjStatus() == null ? null : cj.getCjStatus().getId(),
+                        statusId)) {
+                    cj.setCjStatus(status);
+                    changed = true;
+                }
+            }
+        }
+
+        if (cjDto.isDateStartPlanProvided()) {
+            Date newStart = toSqlDate(cjDto.getDateStartPlan());
+            if (!Objects.equals(toLocalDate(cj.getDateStartPlan()), cjDto.getDateStartPlan())) {
+                cj.setDateStartPlan(newStart);
+                changed = true;
+            }
+        }
+
+        if (cjDto.isDateEndPlanProvided()) {
+            Date newEnd = toSqlDate(cjDto.getDateEndPlan());
+            if (!Objects.equals(toLocalDate(cj.getDateEndPlan()), cjDto.getDateEndPlan())) {
+                cj.setDateEndPlan(newEnd);
+                changed = true;
+            }
+        }
+
+        if (cjDto.isUserStoryProvided()) {
+            if (!Objects.equals(cj.getUserStory(), cjDto.getUserStory())) {
+                cj.setUserStory(cjDto.getUserStory());
+                changed = true;
+            }
+        }
+
+        if (cjDto.isCategoriesProvided()) {
+            syncCategoriesWithAudit(cj.getId(), cjDto.getCategories(), null);
+            categoriesChanged = true;
+        }
+
+        if (!changed && !ownersChanged && !categoriesChanged) {
             return buildCjResponseWithOwners(cj);
         }
 
-        if (changed) {
+        if (changed || categoriesChanged) {
             cj.setLastModifiedDate(new Date(System.currentTimeMillis()));
             cj = cjRepository.save(cj);
         }
 
         return buildCjResponseWithOwners(cj);
+    }
+
+    private void validateProductCjClassificationPatch(CJTagsDto dto, CJ cj) {
+        LocalDate effectiveStart = dto.isDateStartPlanProvided()
+                ? dto.getDateStartPlan()
+                : toLocalDate(cj.getDateStartPlan());
+        LocalDate effectiveEnd = dto.isDateEndPlanProvided()
+                ? dto.getDateEndPlan()
+                : toLocalDate(cj.getDateEndPlan());
+        if (effectiveStart != null && effectiveEnd != null && effectiveEnd.isBefore(effectiveStart)) {
+            throw new BadRequestException("Дата вывода из эксплуатации не может быть раньше даты ввода");
+        }
+
+        if (dto.isCjTypeProvided() && dto.getCjType() != null
+                && !cjTypeRepository.existsById(dto.getCjType())) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + dto.getCjType() + " не найдено");
+        }
+        if (dto.isCjStatusProvided() && dto.getCjStatus() != null
+                && !cjStatusRepository.existsById(dto.getCjStatus())) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + dto.getCjStatus() + " не найдено");
+        }
+
+        if (dto.isCategoriesProvided() && dto.getCategories() != null) {
+            for (Long categoryId : new LinkedHashSet<>(dto.getCategories())) {
+                if (categoryId == null) {
+                    continue;
+                }
+                if (!cjCategoryRepository.existsById(categoryId)) {
+                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
+                }
+            }
+        }
     }
 
     private void syncTechOwners(Long cjId, List<Long> techOwners) {

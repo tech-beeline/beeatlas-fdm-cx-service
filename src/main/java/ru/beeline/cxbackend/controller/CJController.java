@@ -362,7 +362,11 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Частичное обновление CJ (PATCH)",
-            description = "Частично обновляет атрибуты CJ. Если CJ опубликован — вернёт 409. Требуется право `EDIT_ARTIFACT`."
+            description = "Частично обновляет атрибуты карточки ручной нотации: name, user_portrait, продукт, draft, "
+                    + "теги, владельцы, а также классификацию — cjType, cjStatus, dateStartPlan, dateEndPlan, "
+                    + "userStory, categories. Отсутствие поля — не менять; null для скаляров — очистить; "
+                    + "categories: [] снимает все привязки. Состав CJ (этапы, BI) не меняется. "
+                    + "Если CJ опубликован — 409. Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR)."
     )
     @ApiResponse(
             responseCode = "200",
