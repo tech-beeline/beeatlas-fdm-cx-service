@@ -239,10 +239,11 @@ public class CJController {
     @ApiErrorCodes({400, 401, 403, 502, 500})
     @Operation(
             summary = "Атомарное создание CJ из BPMN-файла",
-            description = "Принимает multipart: file (.bpmn, до 200 КБ) + атрибуты карточки. "
+            description = "Принимает multipart: file (.bpmn, до 200 КБ) + атрибуты карточки "
+                    + "(включая cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories). "
                     + "Сначала валидирует BPMN, затем создаёт черновик (bpmn=true), сохраняет файл в doc-service "
                     + "и применяет структуру. Невалидный файл не создаёт сущностей. "
-                    + "Требуется право EDIT_ARTIFACT; роль СХ не проверяется."
+                    + "Ответ — { id }. Требуется право EDIT_ARTIFACT; роль СХ не проверяется."
     )
     @ApiResponse(
             responseCode = "201",
@@ -314,7 +315,11 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Создание CJ",
-            description = "Создаёт CJ. Продукт (`id_product` в теле) необязателен. Автор берётся из `user-id`. Требуется право `CREATE_ARTIFACT`."
+            description = "Создаёт CJ ручной нотации. Продукт (`id_product` в теле) необязателен. Автор берётся из `user-id`. "
+                    + "Опционально принимает классификацию: cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories. "
+                    + "categories пустой или отсутствует — CJ без категорий. "
+                    + "В ответе — созданный CJ с атрибутами классификации. "
+                    + "Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR)."
     )
     @ApiResponse(
             responseCode = "200",

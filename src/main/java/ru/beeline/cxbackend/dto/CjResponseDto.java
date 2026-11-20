@@ -10,6 +10,8 @@ import lombok.Data;
 import lombok.Getter;
 
 import java.sql.Date;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static ru.beeline.cxbackend.utils.Constant.DATE_FORMAT;
@@ -51,4 +53,17 @@ public class CjResponseDto {
 
     private List<Long> techOwners;
 
+    private CjTypeDto cjType;
+
+    private CjStatusDto cjStatus;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateStartPlan;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate dateEndPlan;
+
+    private String userStory;
+
+    private List<CjCategoryDto> categories = new ArrayList<>();
 }

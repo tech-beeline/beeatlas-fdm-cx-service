@@ -133,18 +133,21 @@ public class CJService {
             }
         }
 
+        validateClassificationOnCreate(
+                cj.getCjType(), cj.getCjStatus(),
+                cj.getDateStartPlan(), cj.getDateEndPlan(),
+                cj.getCategories());
+
         CJ newCJ = createCJ(cj, userId);
 
         processTags(newCJ, cj.getTags());
         cjRepository.save(newCJ);
 
-        List<Long> techOwners = persistTechOwnersIfProvided(newCJ, cj.getTechOwners());
+        persistTechOwnersIfProvided(newCJ, cj.getTechOwners());
+        persistCategoriesIfProvided(newCJ.getId(), cj.getCategories());
 
         log.info("New cj created: " + newCJ);
-        CjResponseDto response = modelMapper.map(newCJ, CjResponseDto.class);
-        response.setBusinessOwner(newCJ.getIdBusinessOwner());
-        response.setTechOwners(techOwners);
-        return response;
+        return buildCjResponseWithOwners(newCJ);
     }
 
     private List<Long> persistTechOwnersIfProvided(CJ cj, List<Long> techOwners) {
@@ -193,6 +196,9 @@ public class CJService {
     }
 
     public CJ createCJ(CJTagsDto cj, Long userId) {
+        CJType type = resolveCjTypeOrNull(cj.getCjType());
+        CJStatus status = resolveCjStatusOrNull(cj.getCjStatus());
+
         CJ newCJ = CJ.builder()
                 .name(cj.getName())
                 .userPortrait(cj.getUserPortrait())
@@ -203,6 +209,11 @@ public class CJService {
                 .bDraft(true)
                 .uniqueIdent("temporary")
                 .idBusinessOwner(cj.getBusinessOwner())
+                .cjType(type)
+                .cjStatus(status)
+                .dateStartPlan(toSqlDate(cj.getDateStartPlan()))
+                .dateEndPlan(toSqlDate(cj.getDateEndPlan()))
+                .userStory(cj.getUserStory())
                 .tags(new HashSet<>())
                 .build();
         cjRepository.saveAndFlush(newCJ);
@@ -214,16 +225,8 @@ public class CJService {
     public CJ createBpmnDraft(CjBpmnCreateForm form, Long userId) {
         validateBpmnCreateForm(form);
 
-        CJType type = null;
-        if (form.getCjType() != null) {
-            type = cjTypeRepository.findById(form.getCjType())
-                    .orElseThrow(() -> new BadRequestException("Тип CJ с id = " + form.getCjType() + " не найден"));
-        }
-        CJStatus status = null;
-        if (form.getCjStatus() != null) {
-            status = cjStatusRepository.findById(form.getCjStatus())
-                    .orElseThrow(() -> new BadRequestException("Статус CJ с id = " + form.getCjStatus() + " не найден"));
-        }
+        CJType type = resolveCjTypeOrNull(form.getCjType());
+        CJStatus status = resolveCjStatusOrNull(form.getCjStatus());
 
         CJ newCJ = CJ.builder()
                 .name(form.getName().trim())
@@ -251,6 +254,50 @@ public class CJService {
         persistTechOwnersIfProvided(newCJ, form.getTechOwners());
         persistCategoriesIfProvided(newCJ.getId(), form.getCategories());
         return newCJ;
+    }
+
+    private CJType resolveCjTypeOrNull(Long typeId) {
+        if (typeId == null) {
+            return null;
+        }
+        return cjTypeRepository.findById(typeId)
+                .orElseThrow(() -> new BadRequestException(
+                        "Значение типа/статуса с id = " + typeId + " не найдено"));
+    }
+
+    private CJStatus resolveCjStatusOrNull(Long statusId) {
+        if (statusId == null) {
+            return null;
+        }
+        return cjStatusRepository.findById(statusId)
+                .orElseThrow(() -> new BadRequestException(
+                        "Значение типа/статуса с id = " + statusId + " не найдено"));
+    }
+
+    private void validateClassificationOnCreate(Long cjTypeId, Long cjStatusId,
+                                                LocalDate dateStartPlan, LocalDate dateEndPlan,
+                                                List<Long> categories) {
+        if (dateStartPlan != null && dateEndPlan != null && dateEndPlan.isBefore(dateStartPlan)) {
+            throw new BadRequestException("Дата вывода из эксплуатации не может быть раньше даты ввода");
+        }
+        if (cjTypeId != null && !cjTypeRepository.existsById(cjTypeId)) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + cjTypeId + " не найдено");
+        }
+        if (cjStatusId != null && !cjStatusRepository.existsById(cjStatusId)) {
+            throw new BadRequestException(
+                    "Значение типа/статуса с id = " + cjStatusId + " не найдено");
+        }
+        if (categories != null) {
+            for (Long categoryId : new LinkedHashSet<>(categories)) {
+                if (categoryId == null) {
+                    continue;
+                }
+                if (!cjCategoryRepository.existsById(categoryId)) {
+                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
+                }
+            }
+        }
     }
 
     @Transactional
@@ -503,11 +550,10 @@ public class CJService {
         if (form == null || form.getName() == null || form.getName().trim().isEmpty()) {
             throw new BadRequestException("Поле name не может быть пустым");
         }
-        LocalDate start = form.getDateStartPlan();
-        LocalDate end = form.getDateEndPlan();
-        if (start != null && end != null && end.isBefore(start)) {
-            throw new BadRequestException("dateEndPlan не может быть раньше dateStartPlan");
-        }
+        validateClassificationOnCreate(
+                form.getCjType(), form.getCjStatus(),
+                form.getDateStartPlan(), form.getDateEndPlan(),
+                form.getCategories());
         if (form.getBusinessOwner() != null && !userClient.userExists(form.getBusinessOwner())) {
             throw new BadRequestException("Указан несуществующий пользователь в поле бизнес ответственный");
         }
@@ -519,16 +565,6 @@ public class CJService {
             form.setTechOwners(unique);
             if (unique.size() != userClient.getUsersByIds(unique).size()) {
                 throw new BadRequestException("Указан несуществующий пользователь в поле тех. ответственный");
-            }
-        }
-        if (form.getCategories() != null) {
-            for (Long categoryId : new LinkedHashSet<>(form.getCategories())) {
-                if (categoryId == null) {
-                    continue;
-                }
-                if (!cjCategoryRepository.existsById(categoryId)) {
-                    throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
-                }
             }
         }
     }
@@ -583,7 +619,7 @@ public class CJService {
         cj.setLastModifiedDate(new Date(System.currentTimeMillis()));
         cj = cjRepository.save(cj);
 
-        return modelMapper.map(cj, CjResponseDto.class);
+        return buildCjResponseWithOwners(cj);
     }
 
     @Transactional
@@ -825,7 +861,17 @@ public class CJService {
                 .distinct()
                 .collect(Collectors.toList());
         dto.setTechOwners(techOwners);
+        fillClassificationOnResponse(dto, cj);
         return dto;
+    }
+
+    private void fillClassificationOnResponse(CjResponseDto dto, CJ cj) {
+        dto.setCjType(toCjTypeDto(cj.getCjType()));
+        dto.setCjStatus(toCjStatusDto(cj.getCjStatus()));
+        dto.setDateStartPlan(toLocalDate(cj.getDateStartPlan()));
+        dto.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
+        dto.setUserStory(cj.getUserStory());
+        dto.setCategories(loadCategories(cj.getId()));
     }
 
     @Transactional
