@@ -16,49 +16,75 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import ru.beeline.cxbackend.annotation.ApiErrorCodes;
+import ru.beeline.cxbackend.dto.owners.ErrorMessageDto;
+
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
 
 @Component
 public class ApiErrorCodesCustomizer implements OperationCustomizer {
 
-
-    private static final int[] ALL_ERROR_CODES = {400, 401, 403, 404, 409, 422, 500, 502, 503};
+    private static final String APPLICATION_JSON = "application/json";
 
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {
-
         ApiErrorCodes annotation = AnnotationUtils.findAnnotation(handlerMethod.getMethod(), ApiErrorCodes.class);
         if (annotation == null) {
             annotation = AnnotationUtils.findAnnotation(handlerMethod.getBeanType(), ApiErrorCodes.class);
         }
-
-        int[] errorCodes;
-        if (annotation != null) {
-            errorCodes = annotation.value();
-        } else {
-            errorCodes = ALL_ERROR_CODES;
+        if (annotation == null) {
+            return operation;
         }
+
         ApiResponses responses = operation.getResponses();
         if (responses == null) {
             responses = new ApiResponses();
             operation.setResponses(responses);
         }
-        Schema<?> jsonErrorSchema = new Schema<>()
-                .type("object")
-                .addProperty("errorMessage", new StringSchema().description("Сообщение об ошибке"));
 
-        Content jsonContent = new Content()
-                .addMediaType("application/json", new MediaType().schema(jsonErrorSchema));
-        for (int code : errorCodes) {
-            String codeStr = String.valueOf(code);
+        Set<String> allowedErrors = new HashSet<>();
+        for (int code : annotation.value()) {
+            if (code == 200 || code == 201) {
+                continue;
+            }
+            allowedErrors.add(String.valueOf(code));
+        }
 
-            ApiResponse resp = new ApiResponse()
-                    .description(getMessage(code))
-                    .content(jsonContent);
+        Iterator<Map.Entry<String, ApiResponse>> it = responses.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, ApiResponse> entry = it.next();
+            String code = entry.getKey();
+            if ("200".equals(code) || "201".equals(code) || "default".equals(code)) {
+                continue;
+            }
+            if (!allowedErrors.contains(code)) {
+                it.remove();
+            }
+        }
 
-            responses.addApiResponse(codeStr, resp);
+        Content jsonContent = errorContent();
+        for (String code : allowedErrors) {
+            ApiResponse existing = responses.get(code);
+            String description = existing != null && existing.getDescription() != null
+                    ? existing.getDescription()
+                    : getMessage(Integer.parseInt(code));
+            responses.addApiResponse(code, new ApiResponse()
+                    .description(description)
+                    .content(jsonContent));
         }
 
         return operation;
+    }
+
+    private Content errorContent() {
+        Schema<?> jsonErrorSchema = new Schema<>()
+                .type("object")
+                .name(ErrorMessageDto.class.getSimpleName())
+                .addProperty("errorMessage", new StringSchema().description("Сообщение об ошибке"));
+        return new Content()
+                .addMediaType(APPLICATION_JSON, new MediaType().schema(jsonErrorSchema));
     }
 
     private String getMessage(int code) {

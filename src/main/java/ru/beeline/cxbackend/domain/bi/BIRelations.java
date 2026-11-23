@@ -13,7 +13,7 @@ import jakarta.persistence.*;
 @Builder
 @Getter
 @Setter
-@ToString(exclude = "relation")
+@ToString(exclude = {"sourceIteraction", "targetIteraction"})
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity

@@ -54,6 +54,7 @@ public class CJFullDtoV3 {
 
     private Boolean bpmn;
 
+    @Builder.Default
     private Set<String> tags = new HashSet<>();
 
     private List<LinkDTO> link;
@@ -70,5 +71,6 @@ public class CJFullDtoV3 {
 
     private String userStory;
 
+    @Builder.Default
     private List<CjCategoryDto> categories = new ArrayList<>();
 }

@@ -47,7 +47,7 @@ public class CJTypeController {
     @ApiResponse(
             responseCode = "200",
             description = "Список типов",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjTypeDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjTypeDto.class)))
     )
     public ResponseEntity<List<CjTypeDto>> list() {
         return ResponseEntity.ok(typeService.list());
@@ -64,7 +64,7 @@ public class CJTypeController {
     @ApiResponse(
             responseCode = "201",
             description = "Тип создан",
-            content = @Content(schema = @Schema(implementation = CjTypeCreateResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjTypeCreateResponseDto.class))
     )
     public ResponseEntity<CjTypeCreateResponseDto> create(
             @RequestBody(required = false) CjTypeCreateRequestDto body) {
@@ -80,7 +80,7 @@ public class CJTypeController {
             summary = "Удаление типа CJ",
             description = "Удаляет значение справочника, если на него не ссылаются CJ. Доступ проверяет сервис авторизации."
     )
-    @ApiResponse(responseCode = "200", description = "Тип удалён")
+    @ApiResponse(responseCode = "200", description = "Тип удалён", content = @Content)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         typeService.delete(id);
         return ResponseEntity.ok().build();

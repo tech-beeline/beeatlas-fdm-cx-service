@@ -46,7 +46,7 @@ public class CjStepController {
     @ApiResponse(
             responseCode = "200",
             description = "Список шагов CJ",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjStepFullDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjStepFullDto.class)))
     )
     public ResponseEntity<java.util.List<CjStepFullDto>> getCJSteps(@PathVariable Long id) {
         return ResponseEntity.ok(cjStepService.getStepByCJId(id));
@@ -60,7 +60,7 @@ public class CjStepController {
     @ApiResponse(
             responseCode = "200",
             description = "Шаг CJ",
-            content = @Content(schema = @Schema(implementation = CjStepFullDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjStepFullDto.class))
     )
     public ResponseEntity<CjStepFullDto> getCJStepById(@PathVariable Long id) {
         return ResponseEntity.ok(cjStepService.getStepFullDto(id));
@@ -78,7 +78,7 @@ public class CjStepController {
     @ApiResponse(
             responseCode = "200",
             description = "Созданный шаг CJ",
-            content = @Content(schema = @Schema(implementation = CjStepFullDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjStepFullDto.class))
     )
     public ResponseEntity<CjStepFullDto> addCJStep(@PathVariable Long id,
                                                    @RequestBody CjStepDto cjStepDto) {
@@ -101,7 +101,7 @@ public class CjStepController {
     @ApiResponse(
             responseCode = "200",
             description = "Обновлённый шаг CJ",
-            content = @Content(schema = @Schema(implementation = CjStepFullDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjStepFullDto.class))
     )
     public ResponseEntity<CjStepFullDto> updateCJStep(@PathVariable Long id, @RequestBody CjStepDto cjStepDto) {
         CJStep cjStep = cjStepService.getStepById(id);
@@ -113,7 +113,7 @@ public class CjStepController {
     @CustomHeaders
     @ApiStandardErrors
     @Operation(summary = "Удаление шага CJ", description = "Удаляет шаг CJ. Требуется право `DELETE_ARTIFACT` и доступ к продукту.")
-    @ApiResponse(responseCode = "200", description = "Шаг удалён")
+    @ApiResponse(responseCode = "200", description = "Шаг удалён", content = @Content)
     public ResponseEntity<Void> deleteCJStep(@PathVariable Long id) {
         CJStep cjStep = cjStepService.getStepById(id);
         cjStepService.deleteStep(cjStep);

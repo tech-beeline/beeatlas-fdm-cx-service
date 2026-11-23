@@ -28,6 +28,7 @@ public class PermissionDto {
 
     private String group;
 
+    @Builder.Default
     private boolean active = false;
 
 }

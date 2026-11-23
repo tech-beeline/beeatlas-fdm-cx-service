@@ -50,12 +50,15 @@ public class BI {
     private Date createdDate;
 
     @Column(name = "b_Communal")
+    @Builder.Default
     private boolean isCommunal = false;
 
     @Column(name = "b_target")
+    @Builder.Default
     private boolean isTarget = false;
 
     @Column(name = "b_draft")
+    @Builder.Default
     private boolean isDraft = false;
 
     @Column(name = "touchpoints")

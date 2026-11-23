@@ -50,7 +50,7 @@ public class CJCategoryController {
     @ApiResponse(
             responseCode = "200",
             description = "Список категорий",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjCategoryDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjCategoryDto.class)))
     )
     public ResponseEntity<List<CjCategoryDto>> list() {
         return ResponseEntity.ok(categoryService.list());
@@ -65,7 +65,7 @@ public class CJCategoryController {
     @ApiResponse(
             responseCode = "200",
             description = "Дерево категорий",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjCategoryTreeNodeDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjCategoryTreeNodeDto.class)))
     )
     public ResponseEntity<List<CjCategoryTreeNodeDto>> tree() {
         return ResponseEntity.ok(categoryService.tree());
@@ -82,7 +82,7 @@ public class CJCategoryController {
     @ApiResponse(
             responseCode = "201",
             description = "Категория создана",
-            content = @Content(schema = @Schema(implementation = CjCategoryCreateResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjCategoryCreateResponseDto.class))
     )
     public ResponseEntity<CjCategoryCreateResponseDto> create(
             @RequestBody(required = false) CjCategoryCreateRequestDto body) {
@@ -98,9 +98,13 @@ public class CJCategoryController {
             summary = "Изменение категории CJ",
             description = "Переименовывает категорию и/или переносит её к другому родителю. Меняются только переданные поля. Доступ проверяет сервис авторизации."
     )
-    @ApiResponse(responseCode = "200", description = "Категория изменена")
+    @ApiResponse(responseCode = "200", description = "Категория изменена", content = @Content)
     public ResponseEntity<Void> update(
             @PathVariable Long id,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = CjCategoryUpdateRequestDto.class)))
             @RequestBody(required = false) CjCategoryUpdateRequestDto body) {
         categoryService.update(id, body);
         return ResponseEntity.ok().build();
@@ -114,7 +118,7 @@ public class CJCategoryController {
             summary = "Удаление категории CJ",
             description = "Удаляет категорию, если у неё нет дочерних категорий и привязанных CJ. Доступ проверяет сервис авторизации."
     )
-    @ApiResponse(responseCode = "200", description = "Категория удалена")
+    @ApiResponse(responseCode = "200", description = "Категория удалена", content = @Content)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);
         return ResponseEntity.ok().build();

@@ -21,5 +21,6 @@ public class BiE2eDto {
     private Long id;
     private String uid;
     private String name;
+    @Builder.Default
     private List<BiStepE2eDto> biSteps = new ArrayList<>();
 }

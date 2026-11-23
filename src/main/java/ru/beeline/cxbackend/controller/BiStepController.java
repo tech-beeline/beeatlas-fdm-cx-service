@@ -42,7 +42,7 @@ public class BiStepController {
     @ApiResponse(
             responseCode = "200",
             description = "Контекст bi-step",
-            content = @Content(schema = @Schema(implementation = BiStepContextDto.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = BiStepContextDto.class)))
     public ResponseEntity<BiStepContextDto> getByCode(@PathVariable("code") String code) {
         return ResponseEntity.status(HttpStatus.OK).body(biStepContextService.getByCode(code));
     }

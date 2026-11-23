@@ -47,7 +47,7 @@ public class CJStatusController {
     @ApiResponse(
             responseCode = "200",
             description = "Список статусов",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjStatusDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjStatusDto.class)))
     )
     public ResponseEntity<List<CjStatusDto>> list() {
         return ResponseEntity.ok(statusService.list());
@@ -64,7 +64,7 @@ public class CJStatusController {
     @ApiResponse(
             responseCode = "201",
             description = "Статус создан",
-            content = @Content(schema = @Schema(implementation = CjStatusCreateResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjStatusCreateResponseDto.class))
     )
     public ResponseEntity<CjStatusCreateResponseDto> create(
             @RequestBody(required = false) CjStatusCreateRequestDto body) {
@@ -80,7 +80,7 @@ public class CJStatusController {
             summary = "Удаление статуса CJ",
             description = "Удаляет значение справочника, если на него не ссылаются CJ. Доступ проверяет сервис авторизации."
     )
-    @ApiResponse(responseCode = "200", description = "Статус удалён")
+    @ApiResponse(responseCode = "200", description = "Статус удалён", content = @Content)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         statusService.delete(id);
         return ResponseEntity.ok().build();

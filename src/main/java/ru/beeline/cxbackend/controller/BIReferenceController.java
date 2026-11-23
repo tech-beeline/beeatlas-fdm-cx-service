@@ -5,12 +5,14 @@
 package ru.beeline.cxbackend.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +41,12 @@ public class BIReferenceController {
     @CustomHeaders
     @ApiStandardErrors
     @Operation(summary = "Справочник BI: чувства", description = "Возвращает справочник чувств для карточки BI.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список чувств",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = BIFeeling.class)))
+    )
     public ResponseEntity<List<BIFeeling>> getBIFeelings() {
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -49,6 +57,12 @@ public class BIReferenceController {
     @CustomHeaders
     @ApiStandardErrors
     @Operation(summary = "Справочник BI: статусы", description = "Возвращает справочник статусов BI.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список статусов",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = BIStatus.class)))
+    )
     public ResponseEntity<List<BIStatus>> getBIStatus() {
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -59,6 +73,12 @@ public class BIReferenceController {
     @CustomHeaders
     @ApiStandardErrors
     @Operation(summary = "Справочник BI: каналы", description = "Возвращает справочник каналов BI.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список каналов",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = BIChannel.class)))
+    )
     public ResponseEntity<List<BIChannel>> getBIChannels() {
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -69,6 +89,12 @@ public class BIReferenceController {
     @CustomHeaders
     @ApiStandardErrors
     @Operation(summary = "Справочник BI: участники", description = "Возвращает справочник участников BI.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список участников",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = BIParticipant.class)))
+    )
     public ResponseEntity<List<BIParticipant>> getBIParticipants() {
         return ResponseEntity
                 .status(HttpStatus.OK)

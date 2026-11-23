@@ -52,6 +52,7 @@ public class CJ {
 
     @Column(name = "b_draft")
     @JsonProperty("draft")
+    @Builder.Default
     private boolean bDraft = true;
 
     @Column(name = "id_author")
@@ -101,6 +102,7 @@ public class CJ {
             joinColumns = @JoinColumn(name = "id_cj"),
             inverseJoinColumns = @JoinColumn(name = "id_tag")
     )
+    @Builder.Default
     private Set<CJTag> tags = new HashSet<>();
 
     @OneToMany(
@@ -109,5 +111,6 @@ public class CJ {
             orphanRemoval = true,
             fetch = FetchType.LAZY
     )
+    @Builder.Default
     private Set<CJLink> links = new HashSet<>();
 }
