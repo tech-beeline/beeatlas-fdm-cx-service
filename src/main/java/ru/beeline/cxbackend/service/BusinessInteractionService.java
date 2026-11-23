@@ -492,7 +492,10 @@ public class BusinessInteractionService {
                                      Boolean patch) {
         BiStep biStep = biStepRepository.findById(biStepId)
                 .orElseThrow(() -> new NotFoundException("BiStep с id " + biStepId + " не найден"));
-        List<Integer> relationIdsFromRequest = patchRelationStepDtos.stream()
+        List<PatchRelationStepDto> requests = patchRelationStepDtos == null
+                ? List.of()
+                : patchRelationStepDtos;
+        List<Integer> relationIdsFromRequest = requests.stream()
                 .map(PatchRelationStepDto::getId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
@@ -501,6 +504,9 @@ public class BusinessInteractionService {
             List<BiStepRelation> allExistingRelations = biStepRelationRepository.findAllById(relationIdsFromRequest);
             existingRelationsMap = allExistingRelations.stream()
                     .collect(Collectors.toMap(BiStepRelation::getId, relation -> relation));
+        }
+        if (isUserTaskStep(biStep)) {
+            validateClientStepRelationsNotCreatedOrChanged(requests, existingRelationsMap, Boolean.TRUE.equals(patch));
         }
         List<BiStepRelation> relationsOfCurrentBiStep = biStepRelationRepository.findByBiStepId(biStepId);
         Set<Integer> relationIdsOfCurrentBiStep = relationsOfCurrentBiStep.stream()
@@ -514,11 +520,11 @@ public class BusinessInteractionService {
             log.info("Удалено {} записей из таблицы bi_steps_relations для BiStep {}",
                     idsToDelete.size(), biStepId);
         }
-        for (PatchRelationStepDto request : patchRelationStepDtos) {
+        for (PatchRelationStepDto request : requests) {
             Integer relationId = request.getId();
             BiStepRelation existingRelation = existingRelationsMap.get(relationId);
             if (existingRelation != null) {
-                if (patch) {
+                if (Boolean.TRUE.equals(patch)) {
                     updateRelation(existingRelation, request, biStep, Integer.parseInt(userId));
                     log.debug("Обновлена связь patch с id {}", relationId);
                 } else {
@@ -533,6 +539,38 @@ public class BusinessInteractionService {
             }
         }
         log.debug("метод успешно завершен, сохранение связей.");
+    }
+
+    private void validateClientStepRelationsNotCreatedOrChanged(List<PatchRelationStepDto> requests,
+                                                                Map<Integer, BiStepRelation> existingRelationsMap,
+                                                                boolean patch) {
+        for (PatchRelationStepDto request : requests) {
+            Integer relationId = request.getId();
+            BiStepRelation existingRelation = relationId == null ? null : existingRelationsMap.get(relationId);
+            if (existingRelation == null) {
+                throw new BadRequestException(
+                        "Для шага клиента запрещено задание вызовов (тех. реализации)");
+            }
+            if (relationWouldChange(existingRelation, request, patch)) {
+                throw new BadRequestException(
+                        "Для шага клиента запрещено задание вызовов (тех. реализации)");
+            }
+        }
+    }
+
+    private static boolean relationWouldChange(BiStepRelation existing, PatchRelationStepDto request, boolean patch) {
+        if (patch) {
+            return (request.getDescription() != null && !Objects.equals(existing.getDescription(), request.getDescription()))
+                    || (request.getProductId() != null && !Objects.equals(existing.getProductId(), request.getProductId()))
+                    || (request.getTcId() != null && !Objects.equals(existing.getTcId(), request.getTcId()))
+                    || (request.getOperationId() != null && !Objects.equals(existing.getOperationId(), request.getOperationId()))
+                    || (request.getInterfaceId() != null && !Objects.equals(existing.getInterfaceId(), request.getInterfaceId()));
+        }
+        return !Objects.equals(existing.getDescription(), request.getDescription())
+                || !Objects.equals(existing.getProductId(), request.getProductId())
+                || !Objects.equals(existing.getTcId(), request.getTcId())
+                || !Objects.equals(existing.getOperationId(), request.getOperationId())
+                || !Objects.equals(existing.getInterfaceId(), request.getInterfaceId());
     }
 
     private BiStepRelation createRelation(PatchRelationStepDto request, BiStep biStep, Integer userId) {
