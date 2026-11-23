@@ -502,8 +502,17 @@ public class BusinessInteractionService {
         Map<Integer, BiStepRelation> existingRelationsMap = new HashMap<>();
         if (!relationIdsFromRequest.isEmpty()) {
             List<BiStepRelation> allExistingRelations = biStepRelationRepository.findAllById(relationIdsFromRequest);
-            existingRelationsMap = allExistingRelations.stream()
-                    .collect(Collectors.toMap(BiStepRelation::getId, relation -> relation));
+            for (BiStepRelation relation : allExistingRelations) {
+                if (!relationBelongsToStep(relation, biStepId)) {
+                    if (isUserTaskStep(biStep)) {
+                        throw new BadRequestException(
+                                "Для шага клиента запрещено задание вызовов (тех. реализации)");
+                    }
+                    throw new BadRequestException(
+                            "Связь с id = " + relation.getId() + " принадлежит другому шагу");
+                }
+                existingRelationsMap.put(relation.getId(), relation);
+            }
         }
         if (isUserTaskStep(biStep)) {
             validateClientStepRelationsNotCreatedOrChanged(requests, existingRelationsMap, Boolean.TRUE.equals(patch));
@@ -539,6 +548,13 @@ public class BusinessInteractionService {
             }
         }
         log.debug("метод успешно завершен, сохранение связей.");
+    }
+
+    private static boolean relationBelongsToStep(BiStepRelation relation, Integer biStepId) {
+        if (relation.getBiStepId() != null) {
+            return Objects.equals(relation.getBiStepId(), biStepId);
+        }
+        return relation.getBiStep() != null && Objects.equals(relation.getBiStep().getId(), biStepId);
     }
 
     private void validateClientStepRelationsNotCreatedOrChanged(List<PatchRelationStepDto> requests,

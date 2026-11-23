@@ -127,6 +127,43 @@ class BusinessInteractionServiceUpdateRelationTest {
         verify(biStepRelationRepository).save(any(BiStepRelation.class));
     }
 
+    @Test
+    void clientStep_transferForeignRelation_returns400() {
+        when(biStepRepository.findById(120)).thenReturn(Optional.of(step(120, "UserTask")));
+        BiStepRelation foreign = relationOnStep(108955, 9908, 1, 2);
+        when(biStepRelationRepository.findAllById(List.of(108955))).thenReturn(List.of(foreign));
+
+        PatchRelationStepDto transfer = PatchRelationStepDto.builder()
+                .id(108955)
+                .productId(1)
+                .tcId(2)
+                .build();
+
+        assertThatThrownBy(() -> service.updateRelationBiStep(120, List.of(transfer), "1", true))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage(ERR);
+        verify(biStepRelationRepository, never()).save(any());
+        verify(biStepRelationRepository, never()).deleteByBiStepIdAndIdIn(anyInt(), anySet());
+    }
+
+    @Test
+    void serviceTask_transferForeignRelation_returns400() {
+        when(biStepRepository.findById(11)).thenReturn(Optional.of(step(11, "ServiceTask")));
+        BiStepRelation foreign = relationOnStep(108956, 9908, 1, 2);
+        when(biStepRelationRepository.findAllById(List.of(108956))).thenReturn(List.of(foreign));
+
+        PatchRelationStepDto transfer = PatchRelationStepDto.builder()
+                .id(108956)
+                .productId(1)
+                .tcId(2)
+                .build();
+
+        assertThatThrownBy(() -> service.updateRelationBiStep(11, List.of(transfer), "1", false))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Связь с id = 108956 принадлежит другому шагу");
+        verify(biStepRelationRepository, never()).save(any());
+    }
+
     private static BiStep step(Integer id, String typeName) {
         return BiStep.builder()
                 .id(id)
@@ -135,8 +172,13 @@ class BusinessInteractionServiceUpdateRelationTest {
     }
 
     private static BiStepRelation relation(Integer id, Integer productId, Integer tcId) {
+        return relationOnStep(id, 10, productId, tcId);
+    }
+
+    private static BiStepRelation relationOnStep(Integer id, Integer biStepId, Integer productId, Integer tcId) {
         return BiStepRelation.builder()
                 .id(id)
+                .biStepId(biStepId)
                 .productId(productId)
                 .tcId(tcId)
                 .build();
