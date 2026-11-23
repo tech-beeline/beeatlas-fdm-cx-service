@@ -6,7 +6,7 @@ package ru.beeline.cxbackend.domain.cj;
 
 import lombok.*;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Builder
 @Getter

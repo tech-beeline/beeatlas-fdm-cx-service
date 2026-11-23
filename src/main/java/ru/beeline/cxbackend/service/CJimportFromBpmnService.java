@@ -32,7 +32,7 @@ import ru.beeline.cxbackend.service.bpmn.BpmnOrderCalculator;
 import ru.beeline.cxbackend.service.bpmn.BpmnOrderUtils;
 import ru.beeline.cxbackend.utils.Utils;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;

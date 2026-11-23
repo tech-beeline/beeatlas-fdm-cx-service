@@ -7,10 +7,10 @@ package ru.beeline.cxbackend.domain.bi;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 import ru.beeline.cxbackend.domain.bi.ref.BIFeeling;
 import ru.beeline.cxbackend.domain.bi.ref.BIStatus;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.sql.Date;
 import java.util.List;
 
@@ -106,15 +106,15 @@ public class BI {
     private List<BIChannelEnum> channel;
 
     @OneToMany(mappedBy = "idBi", cascade = CascadeType.ALL)
-    @Where(clause = "type_id = 1")
+    @SQLRestriction("type_id = 1")
     private List<BILink> flowLink;
 
     @OneToMany(mappedBy = "idBi", cascade = CascadeType.ALL)
-    @Where(clause = "type_id = 2")
+    @SQLRestriction("type_id = 2")
     private List<BILink> document;
 
     @OneToMany(mappedBy = "idBi", cascade = CascadeType.ALL)
-    @Where(clause = "type_id = 3")
+    @SQLRestriction("type_id = 3")
     private List<BILink> mockupLink;
 
     @Column(name = "id_bpmn", nullable = true)

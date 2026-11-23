@@ -5,7 +5,7 @@
 package ru.beeline.cxbackend.domain.cj;
 
 import lombok.*;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
 

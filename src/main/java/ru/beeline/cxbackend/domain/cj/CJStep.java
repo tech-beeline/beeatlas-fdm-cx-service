@@ -7,7 +7,7 @@ package ru.beeline.cxbackend.domain.cj;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Builder
 @Getter

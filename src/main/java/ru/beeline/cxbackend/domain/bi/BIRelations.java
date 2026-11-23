@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 import ru.beeline.cxbackend.domain.cj.CJ;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Builder
 @Getter
