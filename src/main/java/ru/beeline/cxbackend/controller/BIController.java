@@ -156,7 +156,9 @@ public class BIController {
     @PatchMapping("/v1/library/business-interactions/step/{id}/relation")
     @Operation(
             summary = "Обновление связей тех. реализации у шага BI (PATCH)",
-            description = "Обновляет связи шага BI с тех. реализацией/возможностями. Используйте PATCH для частичного обновления."
+            description = "Обновляет связи шага BI с тех. реализацией/возможностями. Используйте PATCH для частичного обновления. "
+                    + "Для клиентских шагов (тип UserTask) создание и изменение связей запрещено — ответ 400; "
+                    + "удаление существующих (легаси) связей разрешено."
     )
     public ResponseEntity<Void> updateRelationBiStep(@PathVariable Integer id,
                                                      @RequestBody List<PatchRelationStepDto> patchRelationStepDtos,
@@ -172,7 +174,9 @@ public class BIController {
     @PutMapping("/v1/library/business-interactions/step/{id}/relation")
     @Operation(
             summary = "Замена связей тех. реализации у шага BI (PUT)",
-            description = "Полностью заменяет набор связей шага BI с тех. реализацией/возможностями."
+            description = "Полностью заменяет набор связей шага BI с тех. реализацией/возможностями. "
+                    + "Для клиентских шагов (тип UserTask) создание и изменение связей запрещено — ответ 400; "
+                    + "удаление существующих (легаси) связей разрешено."
     )
     public ResponseEntity<Void> putRelationBiStep(@PathVariable Integer id,
                                                      @RequestBody List<PatchRelationStepDto> patchRelationStepDtos,
