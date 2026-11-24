@@ -4,11 +4,13 @@
 
 package ru.beeline.cxbackend.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import ru.beeline.cxbackend.client.UserClient;
@@ -80,6 +82,9 @@ class CJServiceCreateCJTest {
     private UserClient userClient;
     @Mock
     private BiStepImplementationsService biStepImplementationsService;
+
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
     private CJService cjService;
@@ -338,10 +343,7 @@ class CJServiceCreateCJTest {
 
         CjBpmnCreateForm form = new CjBpmnCreateForm();
         form.setName("BPMN with links");
-        form.setLink(List.of(LinkDTO.builder()
-                .url("https://example.com/bfd")
-                .descr("БФТ")
-                .build()));
+        form.setLink("[{\"url\":\"https://example.com/bfd\",\"descr\":\"БФТ\"}]");
 
         CJ created = cjService.createBpmnDraft(form, 1L);
 
@@ -353,7 +355,7 @@ class CJServiceCreateCJTest {
     void createBpmnDraft_invalidLink_doesNotCreate() {
         CjBpmnCreateForm form = new CjBpmnCreateForm();
         form.setName("BPMN");
-        form.setLink(List.of(LinkDTO.builder().url("").build()));
+        form.setLink("[{\"url\":\"\"}]");
 
         assertThatThrownBy(() -> cjService.createBpmnDraft(form, 1L))
                 .isInstanceOf(BadRequestException.class)
@@ -362,9 +364,8 @@ class CJServiceCreateCJTest {
     }
 
     @Test
-    void bpmnForm_invalidLinkJson_400() {
-        CjBpmnCreateForm form = new CjBpmnCreateForm();
-        assertThatThrownBy(() -> form.setLink("{not-json"))
+    void parseLinkJson_invalid_400() {
+        assertThatThrownBy(() -> cjService.parseLinkJson("{not-json"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Некорректный формат поля link");
     }

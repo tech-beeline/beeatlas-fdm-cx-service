@@ -5,6 +5,8 @@
 package ru.beeline.cxbackend.service;
 
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.Converter;
 import org.modelmapper.ModelMapper;
@@ -78,6 +80,9 @@ public class CJService {
 
     @Autowired
     private BiStepImplementationsService biStepImplementationsService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @PostConstruct
     public void initModelMapperMapping() {
@@ -226,6 +231,8 @@ public class CJService {
 
     @Transactional
     public CJ createBpmnDraft(CjBpmnCreateForm form, Long userId) {
+        List<LinkDTO> links = parseLinkJson(form.getLink());
+        validateLinks(links);
         validateBpmnCreateForm(form);
 
         CJType type = resolveCjTypeOrNull(form.getCjType());
@@ -256,7 +263,7 @@ public class CJService {
 
         persistTechOwnersIfProvided(newCJ, form.getTechOwners());
         persistCategoriesIfProvided(newCJ.getId(), form.getCategories());
-        persistLinks(newCJ, form.getLink());
+        persistLinks(newCJ, links);
         return newCJ;
     }
 
@@ -554,7 +561,6 @@ public class CJService {
         if (form == null || form.getName() == null || form.getName().trim().isEmpty()) {
             throw new BadRequestException("Поле name не может быть пустым");
         }
-        validateLinks(form.getLink());
         validateClassificationOnCreate(
                 form.getCjType(), form.getCjStatus(),
                 form.getDateStartPlan(), form.getDateEndPlan(),
@@ -571,6 +577,17 @@ public class CJService {
             if (unique.size() != userClient.getUsersByIds(unique).size()) {
                 throw new BadRequestException("Указан несуществующий пользователь в поле тех. ответственный");
             }
+        }
+    }
+
+    List<LinkDTO> parseLinkJson(String linkJson) {
+        if (linkJson == null || linkJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(linkJson, new TypeReference<List<LinkDTO>>() {});
+        } catch (Exception e) {
+            throw new BadRequestException("Некорректный формат поля link");
         }
     }
 
