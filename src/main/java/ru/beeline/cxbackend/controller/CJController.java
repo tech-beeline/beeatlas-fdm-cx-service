@@ -250,9 +250,11 @@ public class CJController {
     @Operation(
             summary = "Атомарное создание CJ из BPMN-файла",
             description = "Принимает multipart: file (.bpmn, до 200 КБ) + атрибуты карточки "
-                    + "(включая cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories). "
-                    + "Сначала валидирует BPMN, затем создаёт черновик (bpmn=true), сохраняет файл в doc-service "
-                    + "и применяет структуру. Невалидный файл не создаёт сущностей. "
+                    + "(включая cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories, link). "
+                    + "link — необязательный part с JSON-массивом [{url, descr}] (Content-Type: application/json "
+                    + "или JSON-строка); если не передан — CJ без ссылок. "
+                    + "Сначала валидирует BPMN и link, затем создаёт черновик (bpmn=true), сохраняет ссылки, "
+                    + "файл в doc-service и применяет структуру. Невалидный файл/link не создаёт сущностей. "
                     + "Ответ — { id }. Требуется право EDIT_ARTIFACT; роль СХ не проверяется."
     )
     @ApiResponse(
@@ -338,7 +340,8 @@ public class CJController {
             description = "Создаёт CJ ручной нотации. Продукт (`id_product` в теле) необязателен. Автор берётся из `user-id`. "
                     + "Опционально принимает классификацию: cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories. "
                     + "categories пустой или отсутствует — CJ без категорий. "
-                    + "В ответе — созданный CJ с атрибутами классификации. "
+                    + "Опционально link: [{url, descr}] — ссылки сохраняются в cj_link; отсутствует/null/[] — без ссылок. "
+                    + "В ответе — созданный CJ с атрибутами классификации (без link; чтение — GET v2). "
                     + "Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR).",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
@@ -346,7 +349,8 @@ public class CJController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = CJTagsDto.class),
                             examples = @ExampleObject(
-                                    value = "{\"name\":\"CJ example\",\"user_portrait\":\"portrait\",\"draft\":true,\"idProduct\":10}")))
+                                    value = "{\"name\":\"CJ example\",\"user_portrait\":\"portrait\",\"draft\":true,\"id_product\":10,"
+                                            + "\"link\":[{\"url\":\"https://example.com/bfd\",\"descr\":\"БФТ процесса\"}]}")))
     )
     @ApiResponse(
             responseCode = "200",
@@ -403,16 +407,20 @@ public class CJController {
             summary = "Частичное обновление CJ (PATCH)",
             description = "Частично обновляет атрибуты карточки ручной нотации: name, user_portrait, продукт, draft, "
                     + "теги, владельцы, а также классификацию — cjType, cjStatus, dateStartPlan, dateEndPlan, "
-                    + "userStory, categories. Отсутствие поля — не менять; null для скаляров — очистить; "
-                    + "categories: [] снимает все привязки. Состав CJ (этапы, BI) не меняется. "
-                    + "Если CJ опубликован — 409. Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR).",
+                    + "userStory, categories, link. Отсутствие поля — не менять; null для скаляров — очистить; "
+                    + "categories: [] снимает все привязки. "
+                    + "link отсутствует/null — набор ссылок не меняется; link: [] — удалить все; "
+                    + "link: [...] — полная замена (delete all + insert). "
+                    + "Состав CJ (этапы, BI) не меняется. Если CJ опубликован — 409. "
+                    + "Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR).",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = CJTagsDto.class),
                             examples = @ExampleObject(
-                                    value = "{\"name\":\"CJ example\",\"draft\":true}")))
+                                    value = "{\"name\":\"CJ example\",\"draft\":true,"
+                                            + "\"link\":[{\"url\":\"https://example.com/bfd\",\"descr\":\"БФТ процесса\"}]}")))
     )
     @ApiResponse(
             responseCode = "200",

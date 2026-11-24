@@ -17,6 +17,7 @@ import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
+import ru.beeline.cxbackend.domain.cj.CJLink;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJStep;
 import ru.beeline.cxbackend.domain.cj.CJTag;
@@ -119,6 +120,7 @@ public class CJService {
     @Transactional
     public CjResponseDto createNewCJ(CJTagsDto cj, Long userId) {
         validateBody(cj);
+        validateLinks(cj.getLink());
 
         if (Objects.nonNull(cj.getBusinessOwner()) && !userClient.userExists(cj.getBusinessOwner())) {
             log.warn("cj business owners not found. Id={}", cj.getBusinessOwner());
@@ -145,6 +147,7 @@ public class CJService {
 
         persistTechOwnersIfProvided(newCJ, cj.getTechOwners());
         persistCategoriesIfProvided(newCJ.getId(), cj.getCategories());
+        persistLinks(newCJ, cj.getLink());
 
         log.info("New cj created: " + newCJ);
         return buildCjResponseWithOwners(newCJ);
@@ -253,6 +256,7 @@ public class CJService {
 
         persistTechOwnersIfProvided(newCJ, form.getTechOwners());
         persistCategoriesIfProvided(newCJ.getId(), form.getCategories());
+        persistLinks(newCJ, form.getLink());
         return newCJ;
     }
 
@@ -550,6 +554,7 @@ public class CJService {
         if (form == null || form.getName() == null || form.getName().trim().isEmpty()) {
             throw new BadRequestException("Поле name не может быть пустым");
         }
+        validateLinks(form.getLink());
         validateClassificationOnCreate(
                 form.getCjType(), form.getCjStatus(),
                 form.getDateStartPlan(), form.getDateEndPlan(),
@@ -567,6 +572,49 @@ public class CJService {
                 throw new BadRequestException("Указан несуществующий пользователь в поле тех. ответственный");
             }
         }
+    }
+
+    void validateLinks(List<LinkDTO> links) {
+        if (links == null) {
+            return;
+        }
+        for (LinkDTO link : links) {
+            if (link == null || link.getUrl() == null || link.getUrl().trim().isEmpty()) {
+                throw new BadRequestException("Поле url ссылки не может быть пустым");
+            }
+            String url = link.getUrl().trim();
+            if (url.length() > 4000) {
+                throw new BadRequestException("Длина url ссылки не должна превышать 4000 символов");
+            }
+            if (link.getDescr() != null && link.getDescr().length() > 50) {
+                throw new BadRequestException("Длина descr ссылки не должна превышать 50 символов");
+            }
+        }
+    }
+
+    private void persistLinks(CJ cj, List<LinkDTO> links) {
+        if (links == null || links.isEmpty()) {
+            return;
+        }
+        replaceLinks(cj, links);
+    }
+
+    private void replaceLinks(CJ cj, List<LinkDTO> links) {
+        if (cj.getLinks() == null) {
+            cj.setLinks(new HashSet<>());
+        }
+        cj.getLinks().clear();
+        if (links != null) {
+            for (LinkDTO dto : links) {
+                CJLink entity = CJLink.builder()
+                        .url(dto.getUrl().trim())
+                        .descr(dto.getDescr())
+                        .cj(cj)
+                        .build();
+                cj.getLinks().add(entity);
+            }
+        }
+        cjRepository.save(cj);
     }
 
     private void persistCategoriesIfProvided(Long cjId, List<Long> categories) {
@@ -647,10 +695,14 @@ public class CJService {
         }
 
         validateProductCjClassificationPatch(cjDto, cj);
+        if (cjDto.getLink() != null) {
+            validateLinks(cjDto.getLink());
+        }
 
         boolean changed = false;
         boolean ownersChanged = false;
         boolean categoriesChanged = false;
+        boolean linksChanged = false;
 
         if (cjDto.getName() != null && !cjDto.getName().equals(cj.getName())) {
             cj.setName(cjDto.getName());
@@ -767,11 +819,16 @@ public class CJService {
             categoriesChanged = true;
         }
 
-        if (!changed && !ownersChanged && !categoriesChanged) {
+        if (cjDto.getLink() != null) {
+            replaceLinks(cj, cjDto.getLink());
+            linksChanged = true;
+        }
+
+        if (!changed && !ownersChanged && !categoriesChanged && !linksChanged) {
             return buildCjResponseWithOwners(cj);
         }
 
-        if (changed || categoriesChanged) {
+        if (changed || categoriesChanged || linksChanged) {
             cj.setLastModifiedDate(new Date(System.currentTimeMillis()));
             cj = cjRepository.save(cj);
         }

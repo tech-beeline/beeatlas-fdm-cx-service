@@ -57,6 +57,11 @@ public class CJTagsDto {
     private String userStory;
     private List<Long> categories;
 
+    @Schema(description = "Ссылки CJ (документация, БФТ, макеты и т.п.). "
+            + "Create: отсутствует/null/[] — без ссылок. "
+            + "PATCH: отсутствует/null — не менять; [] — удалить все; массив — полная замена.")
+    private List<LinkDTO> link;
+
     @JsonIgnore
     private boolean cjTypeProvided = false;
     @JsonIgnore
