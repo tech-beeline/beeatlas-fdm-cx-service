@@ -5,6 +5,7 @@
 package ru.beeline.cxbackend.domain.bi;
 
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import jakarta.persistence.*;
 
@@ -15,6 +16,7 @@ import jakarta.persistence.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@DynamicUpdate
 @Table(name = "bi_steps")
 public class BiStep {
 
@@ -45,6 +47,12 @@ public class BiStep {
 
     @Column(name = "unique_ident", length = 50, nullable = false)
     private String uniqueIdent;
+
+    @Column(name = "reference_process_type", columnDefinition = "text")
+    private String referenceProcessType;
+
+    @Column(name = "reference_process_code", columnDefinition = "text")
+    private String referenceProcessCode;
 
     @Column(name = "order_tree", length = 50)
     private String orderTree;
