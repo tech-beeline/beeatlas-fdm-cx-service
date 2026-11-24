@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -59,7 +60,13 @@ public class CJStatusController {
     @ApiErrorCodes({400})
     @Operation(
             summary = "Создание статуса CJ",
-            description = "Создаёт значение справочника статусов CJ. Доступ проверяет сервис авторизации."
+            description = "Создаёт значение справочника статусов CJ. Доступ проверяет сервис авторизации.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjStatusCreateRequestDto.class),
+                            examples = @ExampleObject(value = "{\"name\":\"В работе\",\"code\":\"IN_PROGRESS\"}")))
     )
     @ApiResponse(
             responseCode = "201",
@@ -80,7 +87,7 @@ public class CJStatusController {
             summary = "Удаление статуса CJ",
             description = "Удаляет значение справочника, если на него не ссылаются CJ. Доступ проверяет сервис авторизации."
     )
-    @ApiResponse(responseCode = "200", description = "Статус удалён", content = @Content)
+    @ApiResponse(responseCode = "200", description = "Статус удалён")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         statusService.delete(id);
         return ResponseEntity.ok().build();

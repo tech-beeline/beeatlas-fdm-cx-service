@@ -6,6 +6,7 @@ package ru.beeline.cxbackend.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,7 +43,13 @@ public class BiStepController {
     @ApiResponse(
             responseCode = "200",
             description = "Контекст bi-step",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = BiStepContextDto.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BiStepContextDto.class),
+                    examples = @ExampleObject(
+                            value = "{\"biStep\":{\"id\":1,\"uid\":\"BS-1\",\"name\":\"Шаг\"},"
+                                    + "\"bi\":{\"id\":10,\"uid\":\"BI-1\",\"name\":\"BI example\"},"
+                                    + "\"cj\":[{\"id\":100,\"uid\":\"CJ-1\",\"name\":\"CJ example\",\"bDraft\":true}]}")))
     public ResponseEntity<BiStepContextDto> getByCode(@PathVariable("code") String code) {
         return ResponseEntity.status(HttpStatus.OK).body(biStepContextService.getByCode(code));
     }

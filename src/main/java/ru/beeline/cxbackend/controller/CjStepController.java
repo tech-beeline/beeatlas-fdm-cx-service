@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -73,7 +74,14 @@ public class CjStepController {
     @ApiStandardErrors
     @Operation(
             summary = "Добавление шага CJ",
-            description = "Добавляет шаг в CJ. Требуется право `CREATE_ARTIFACT`, доступ к продукту и CJ должен быть в черновике."
+            description = "Добавляет шаг в CJ. Требуется право `CREATE_ARTIFACT`, доступ к продукту и CJ должен быть в черновике.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjStepDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"Оформление\",\"order\":1,\"description\":\"Клиент оформляет заявку\"}")))
     )
     @ApiResponse(
             responseCode = "200",
@@ -97,7 +105,17 @@ public class CjStepController {
     @ResponseBody
     @CustomHeaders
     @ApiStandardErrors
-    @Operation(summary = "Изменение шага CJ", description = "Обновляет данные шага CJ. Требуется право `EDIT_ARTIFACT` и доступ к продукту.")
+    @Operation(
+            summary = "Изменение шага CJ",
+            description = "Обновляет данные шага CJ. Требуется право `EDIT_ARTIFACT` и доступ к продукту.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjStepDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"Оформление\",\"order\":1,\"description\":\"Клиент оформляет заявку\"}")))
+    )
     @ApiResponse(
             responseCode = "200",
             description = "Обновлённый шаг CJ",
@@ -113,7 +131,7 @@ public class CjStepController {
     @CustomHeaders
     @ApiStandardErrors
     @Operation(summary = "Удаление шага CJ", description = "Удаляет шаг CJ. Требуется право `DELETE_ARTIFACT` и доступ к продукту.")
-    @ApiResponse(responseCode = "200", description = "Шаг удалён", content = @Content)
+    @ApiResponse(responseCode = "200", description = "Шаг удалён")
     public ResponseEntity<Void> deleteCJStep(@PathVariable Long id) {
         CJStep cjStep = cjStepService.getStepById(id);
         cjStepService.deleteStep(cjStep);

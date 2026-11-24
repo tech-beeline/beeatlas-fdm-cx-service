@@ -5,8 +5,8 @@
 package ru.beeline.cxbackend.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,8 +44,10 @@ public class BIReferenceController {
     @ApiResponse(
             responseCode = "200",
             description = "Список чувств",
-            content = @Content(mediaType = "application/json",
-                    array = @ArraySchema(schema = @Schema(implementation = BIFeeling.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIFeeling[].class),
+                    examples = @ExampleObject(value = "[{\"id\":1,\"name\":\"Радость\"}]"))
     )
     public ResponseEntity<List<BIFeeling>> getBIFeelings() {
         return ResponseEntity
@@ -60,8 +62,11 @@ public class BIReferenceController {
     @ApiResponse(
             responseCode = "200",
             description = "Список статусов",
-            content = @Content(mediaType = "application/json",
-                    array = @ArraySchema(schema = @Schema(implementation = BIStatus.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIStatus[].class),
+                    examples = @ExampleObject(
+                            value = "[{\"id\":1,\"name\":\"Черновик\",\"descr\":\"BI в черновике\"}]"))
     )
     public ResponseEntity<List<BIStatus>> getBIStatus() {
         return ResponseEntity
@@ -76,8 +81,10 @@ public class BIReferenceController {
     @ApiResponse(
             responseCode = "200",
             description = "Список каналов",
-            content = @Content(mediaType = "application/json",
-                    array = @ArraySchema(schema = @Schema(implementation = BIChannel.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIChannel[].class),
+                    examples = @ExampleObject(value = "[{\"id\":1,\"name\":\"Mobile\"}]"))
     )
     public ResponseEntity<List<BIChannel>> getBIChannels() {
         return ResponseEntity
@@ -92,8 +99,10 @@ public class BIReferenceController {
     @ApiResponse(
             responseCode = "200",
             description = "Список участников",
-            content = @Content(mediaType = "application/json",
-                    array = @ArraySchema(schema = @Schema(implementation = BIParticipant.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIParticipant[].class),
+                    examples = @ExampleObject(value = "[{\"id\":1,\"name\":\"Клиент\"}]"))
     )
     public ResponseEntity<List<BIParticipant>> getBIParticipants() {
         return ResponseEntity

@@ -2,6 +2,7 @@ package ru.beeline.cxbackend.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,14 +35,20 @@ public class CjOwnersController {
             description = "Массово заменяет текущего владельца CJ на нового. Обычно требует роль ADMINISTRATOR в `user-roles`.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = false,
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = CjOwnersReassignRequestDto.class)))
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjOwnersReassignRequestDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"currentUserId\":100,\"newUserId\":200}")))
     )
     @ApiResponse(
             responseCode = "200",
             description = "Результат операции (список затронутых CJ и входные параметры)",
-            content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = CjOwnersReassignResponseDto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = CjOwnersReassignResponseDto.class),
+                    examples = @ExampleObject(
+                            value = "{\"currentUserId\":100,\"newUserId\":200,\"affectedCj\":[{\"cjId\":1,\"cjName\":\"CJ example\"}]}"))
     )
     public ResponseEntity<CjOwnersReassignResponseDto> reassignOwners(
             @RequestBody(required = false) CjOwnersReassignRequestDto body) {

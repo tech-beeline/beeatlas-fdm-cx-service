@@ -25,10 +25,10 @@ public interface BusinessInteractionRepository extends
             "WHERE cx.bi_in_cj_step.id_bi = :id AND cx.cj.b_draft = false", nativeQuery = true)
     Long countByBiIdAndDraftFalse(@Param("id") Long id);
 
-    @Query(value = "SELECT DISTINCT * FROM cx.business_iteraction " +
-            "JOIN cx.bi_in_cj_step ON cx.business_iteraction.id = cx.bi_in_cj_step.id_bi " +
-            "WHERE cx.bi_in_cj_step.id_bi in :ids and cx.bi_in_cj_step.id_cj_step = :cjStepId " +
-            "ORDER BY cx.bi_in_cj_step.order", nativeQuery = true)
+    @Query(value = "SELECT bi.* FROM cx.business_iteraction bi " +
+            "JOIN cx.bi_in_cj_step bics ON bi.id = bics.id_bi " +
+            "WHERE bics.id_bi in :ids and bics.id_cj_step = :cjStepId " +
+            "ORDER BY bics.\"order\"", nativeQuery = true)
     List<BI> findAllByIdIn(Long cjStepId, List<Long> ids);
 
     List<BI> findAllByIdInAndDeletedDateIsNull(List<Long> ids);

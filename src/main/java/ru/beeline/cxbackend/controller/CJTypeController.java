@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -59,7 +60,13 @@ public class CJTypeController {
     @ApiErrorCodes({400})
     @Operation(
             summary = "Создание типа CJ",
-            description = "Создаёт значение справочника типов CJ. Доступ проверяет сервис авторизации."
+            description = "Создаёт значение справочника типов CJ. Доступ проверяет сервис авторизации.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjTypeCreateRequestDto.class),
+                            examples = @ExampleObject(value = "{\"name\":\"Основной\",\"code\":\"MAIN\"}")))
     )
     @ApiResponse(
             responseCode = "201",
@@ -80,7 +87,7 @@ public class CJTypeController {
             summary = "Удаление типа CJ",
             description = "Удаляет значение справочника, если на него не ссылаются CJ. Доступ проверяет сервис авторизации."
     )
-    @ApiResponse(responseCode = "200", description = "Тип удалён", content = @Content)
+    @ApiResponse(responseCode = "200", description = "Тип удалён")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         typeService.delete(id);
         return ResponseEntity.ok().build();

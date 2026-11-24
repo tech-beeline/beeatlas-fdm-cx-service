@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -67,8 +68,11 @@ public class BIController {
     @ApiResponse(
             responseCode = "200",
             description = "Список BI",
-            content = @Content(mediaType = "application/json",
-                    array = @ArraySchema(schema = @Schema(implementation = BIDto.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIDto[].class),
+                    examples = @ExampleObject(
+                            value = "[{\"id\":1,\"uniqueIdent\":\"BI-1\",\"name\":\"BI example\",\"isDraft\":true,\"productId\":10}]"))
     )
     public ResponseEntity<List<BIDto>> getBIByFilter(@RequestParam(required = false) String text,
                                                      @RequestParam(value = "id_product", required = false) Long idProduct,
@@ -85,7 +89,11 @@ public class BIController {
     @ApiResponse(
             responseCode = "200",
             description = "BI",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = BIDto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIDto.class),
+                    examples = @ExampleObject(
+                            value = "{\"id\":1,\"uniqueIdent\":\"BI-1\",\"name\":\"BI example\",\"isDraft\":true,\"productId\":10}"))
     )
     public ResponseEntity<BIDto> getBIById(@PathVariable Long id) {
         return ResponseEntity.status(HttpStatus.OK).body(businessInteractionService.getBIById(id));
@@ -98,7 +106,11 @@ public class BIController {
     @ApiResponse(
             responseCode = "200",
             description = "BI (v2)",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = BIV2Dto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIV2Dto.class),
+                    examples = @ExampleObject(
+                            value = "{\"id\":1,\"uniqueIdent\":\"BI-1\",\"name\":\"BI example\",\"isDraft\":true,\"productId\":10}"))
     )
     public ResponseEntity<BIV2Dto> getBIByIdV2(@PathVariable Long id) {
         return ResponseEntity.status(HttpStatus.OK).body(businessInteractionService.getBIByIdV2(id));
@@ -114,11 +126,13 @@ public class BIController {
     @ApiResponse(
             responseCode = "200",
             description = "Признак редактируемости",
-            content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = BIEditabilityDto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIEditabilityDto.class),
+                    examples = @ExampleObject(value = "{\"editability\":true}"))
     )
     public ResponseEntity<BIEditabilityDto> getEditabilityDtoBI(@PathVariable Long id,
-                                                                @RequestHeader(value = USER_ID_HEADER) Long userId) {
+                                                                 @RequestHeader(value = USER_ID_HEADER) Long userId) {
         return ResponseEntity.status(HttpStatus.OK).body(businessInteractionService.getEditabilityBI(id, userId));
     }
 
@@ -137,8 +151,11 @@ public class BIController {
     public ResponseEntity<BIDto> createBI(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = BIPostDto.class)))
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BIPostDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"BI example\",\"draft\":true,\"productId\":10}")))
             @RequestBody BIPostDto bi,
             @RequestHeader(value = USER_ID_HEADER) Long userId) {
         return ResponseEntity.status(HttpStatus.OK).body(businessInteractionService.createBI(bi, userId));
@@ -154,13 +171,20 @@ public class BIController {
     @ApiResponse(
             responseCode = "200",
             description = "Обновлённый BI",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = BIDto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = BIDto.class),
+                    examples = @ExampleObject(
+                            value = "{\"id\":1,\"uniqueIdent\":\"BI-1\",\"name\":\"BI example\",\"isDraft\":true,\"productId\":10}"))
     )
     public ResponseEntity<BIDto> patchBI(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = BI.class)))
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BIPostDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"BI example\",\"draft\":true,\"productId\":10}")))
             @RequestBody BI bi,
             @PathVariable Long id,
             @RequestHeader(value = USER_ID_HEADER) Long userId) {
@@ -177,10 +201,12 @@ public class BIController {
                     + "Для клиентских шагов (тип UserTask) задание SLA-метрик latency / rps / errorRate запрещено — ответ 400.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = PatchStepDto.class)))
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = PatchStepDto.class),
+                            examples = @ExampleObject(value = "{\"latency\":100.0,\"errorRate\":0.1,\"rps\":50.0}")))
     )
-    @ApiResponse(responseCode = "200", description = "Шаг обновлён", content = @Content)
+    @ApiResponse(responseCode = "200", description = "Шаг обновлён")
     public ResponseEntity<Void> updateBiStep(@PathVariable Integer id, @RequestBody PatchStepDto patchStepDto) {
         businessInteractionService.patchBiStep(id, patchStepDto);
         return ResponseEntity.status(HttpStatus.OK).build();
@@ -201,7 +227,7 @@ public class BIController {
                     content = @Content(mediaType = "application/json",
                             array = @ArraySchema(schema = @Schema(implementation = PatchRelationStepDto.class))))
     )
-    @ApiResponse(responseCode = "201", description = "Связи обновлены", content = @Content)
+    @ApiResponse(responseCode = "201", description = "Связи обновлены")
     public ResponseEntity<Void> updateRelationBiStep(@PathVariable Integer id,
                                                      @RequestBody List<PatchRelationStepDto> patchRelationStepDtos,
                                                      @RequestHeader(value = USER_ID_HEADER, required = false) String userId) {
@@ -224,10 +250,10 @@ public class BIController {
                     content = @Content(mediaType = "application/json",
                             array = @ArraySchema(schema = @Schema(implementation = PatchRelationStepDto.class))))
     )
-    @ApiResponse(responseCode = "201", description = "Связи заменены", content = @Content)
+    @ApiResponse(responseCode = "201", description = "Связи заменены")
     public ResponseEntity<Void> putRelationBiStep(@PathVariable Integer id,
-                                                  @RequestBody List<PatchRelationStepDto> patchRelationStepDtos,
-                                                  @RequestHeader(value = USER_ID_HEADER, required = false) String userId) {
+                                                     @RequestBody List<PatchRelationStepDto> patchRelationStepDtos,
+                                                     @RequestHeader(value = USER_ID_HEADER, required = false) String userId) {
         businessInteractionService.updateRelationBiStep(id, patchRelationStepDtos, userId, false);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
@@ -239,7 +265,7 @@ public class BIController {
             summary = "Удаление BI",
             description = "Удаляет BI по id. Требуется право `DELETE_ARTIFACT` в `user-permission`."
     )
-    @ApiResponse(responseCode = "200", description = "BI удалён", content = @Content)
+    @ApiResponse(responseCode = "200", description = "BI удалён")
     public ResponseEntity<Void> deleteBIById(@PathVariable Long id) {
         businessInteractionService.deleteBIById(id);
         return ResponseEntity.status(HttpStatus.OK).build();
