@@ -7,7 +7,7 @@ package ru.beeline.cxbackend.domain.bi;
 import lombok.*;
 import org.hibernate.annotations.DynamicUpdate;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 
 @Builder

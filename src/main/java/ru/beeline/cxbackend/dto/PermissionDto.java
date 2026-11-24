@@ -7,8 +7,8 @@ package ru.beeline.cxbackend.dto;
 import lombok.*;
 import ru.beeline.cxbackend.domain.Permission;
 
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 @NoArgsConstructor
 @AllArgsConstructor
@@ -28,6 +28,7 @@ public class PermissionDto {
 
     private String group;
 
+    @Builder.Default
     private boolean active = false;
 
 }

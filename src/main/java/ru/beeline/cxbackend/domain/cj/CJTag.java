@@ -5,14 +5,14 @@
 package ru.beeline.cxbackend.domain.cj;
 
 import lombok.*;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
 
 @Builder
 @Getter
 @Setter
-@ToString(exclude = {"cjs", "tags"})
+@ToString(exclude = "cjs")
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
@@ -28,6 +28,7 @@ public class CJTag {
     private String name;
 
     @ManyToMany(mappedBy = "tags")
+    @Builder.Default
     private Set<CJ> cjs = new HashSet<>();
 
     public void addCJ(CJ cj) {

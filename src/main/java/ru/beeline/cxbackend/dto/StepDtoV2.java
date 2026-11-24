@@ -18,6 +18,7 @@ import java.util.List;
 @Builder
 public class StepDtoV2 {
 
+    @Builder.Default
     private List<BIDto> bi = new ArrayList<>();
 
     private Long id;

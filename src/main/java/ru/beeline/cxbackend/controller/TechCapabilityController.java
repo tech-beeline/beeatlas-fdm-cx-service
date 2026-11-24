@@ -5,6 +5,10 @@
 package ru.beeline.cxbackend.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -40,6 +44,12 @@ public class TechCapabilityController {
             description = """
                     Возвращает CJ, связанные с TC `id` или с операциями реализации этой TC (данные продукта), \
                     по цепочке bi_steps_relations → bi_steps → bi_in_cj_step → cj_steps → cj."""
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Список CJ",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = TechCapabilityCjDto.class)))
     )
     public ResponseEntity<List<TechCapabilityCjDto>> listCjByTechCapability(@PathVariable("id") Integer id) {
         return ResponseEntity.status(HttpStatus.OK).body(techCapabilityCjService.listCjByTechCapability(id));

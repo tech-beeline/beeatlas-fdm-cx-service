@@ -4,6 +4,7 @@
 
 package ru.beeline.cxbackend.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,9 +17,11 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(name = "BIPostDto", description = "Создание BI")
 public class BIPostDto {
 
     private Long id;
+    @Schema(description = "Название BI", example = "BI example")
     private String name;
     private String descr;
     private Boolean communal;

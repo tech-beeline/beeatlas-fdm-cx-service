@@ -22,7 +22,7 @@ import static ru.beeline.cxbackend.utils.Constant.INTERNAL_SERVER_ERROR_MESSAGE;
 public class CustomExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+    public ResponseEntity<ErrorMessageDto> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         log.error(e.getMessage());
         String message = "doc-id".equals(e.getName())
                 ? "Неверный формат идентификатора документа"
@@ -34,7 +34,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(AuthServiceException.class)
-    public ResponseEntity<Object> handleException(AuthServiceException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(AuthServiceException e) {
         log.error(e.getMessage(), e);
         return ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -43,7 +43,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(BadGatewayException.class)
-    public ResponseEntity<Object> handleException(BadGatewayException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(BadGatewayException e) {
         log.error(e.getMessage(), e);
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
@@ -52,7 +52,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(NotFoundException.class)
-    public ResponseEntity<Object> handleException(NotFoundException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(NotFoundException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
@@ -61,7 +61,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(BadRequestException.class)
-    public ResponseEntity<Object> handleException(BadRequestException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(BadRequestException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
@@ -70,7 +70,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(ForbiddenException.class)
-    public ResponseEntity<Object> handleException(ForbiddenException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(ForbiddenException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
@@ -79,7 +79,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(UnprocessedEntityException.class)
-    public ResponseEntity<Object> handleException(UnprocessedEntityException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(UnprocessedEntityException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.UNPROCESSABLE_ENTITY)
@@ -88,7 +88,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<Object> handleException(ConflictException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(ConflictException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
@@ -97,7 +97,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Object> handleException(RuntimeException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(RuntimeException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -106,7 +106,7 @@ public class CustomExceptionHandler {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Object> handleException(IllegalArgumentException e) {
+    public ResponseEntity<ErrorMessageDto> handleException(IllegalArgumentException e) {
         log.error(e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)

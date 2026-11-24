@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -69,6 +70,7 @@ public class CJController {
             summary = "Валидация BPMN документа",
             description = "Загружает BPMN из document-service по id файла и проверяет его по правилам парсинга CJ.")
     @ApiErrorCodes({400, 500})
+    @ApiResponse(responseCode = "200", description = "BPMN валиден")
     public ResponseEntity<Void> validateBpmn(@PathVariable("doc-id") Integer docId,
                                              @RequestHeader(value = USER_ID_HEADER, required = false) Long userId) {
         cJimportFromBpmnService.validateByDocId(docId.longValue(), userId);
@@ -84,7 +86,7 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "Список CJ для алертов",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjAlertsDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjAlertsDto.class)))
     )
     public ResponseEntity<List<CjAlertsDto>> getCjAlerts() {
         List<CjAlertsDto> alerts = Objects.requireNonNullElseGet(cjAlertsService.getCjAlerts(), List::of);
@@ -99,7 +101,7 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "CJ",
-            content = @Content(schema = @Schema(implementation = CJFullDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CJFullDto.class))
     )
     public CJFullDto getCJById(@PathVariable Long id) {
         return cjService.getFullDtoById(id);
@@ -115,7 +117,7 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "Список CJ",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjResponseDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjResponseDto.class)))
     )
     public List<CjResponseDto> getCJ(@RequestParam(required = false) Long idProduct,
                                      @RequestParam(required = false, defaultValue = "ALL") String sample,
@@ -133,7 +135,7 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "Список названий тегов CJ",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class))))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = String.class))))
     public ResponseEntity<List<String>> getAllCjTags() {
         return ResponseEntity.ok(cjService.getAllTagNames());
     }
@@ -149,7 +151,11 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "Список CJ (v2)",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjResponseDtoV2.class)))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = CjResponseDtoV2[].class),
+                    examples = @ExampleObject(
+                            value = "[{\"id\":1,\"name\":\"CJ example\",\"draft\":true,\"productId\":10,\"uniqueIdent\":\"CJ-1\"}]"))
     )
     public List<CjResponseDtoV2> getCJv2(
             @RequestParam(name = "product-id", required = false) Long idProduct,
@@ -180,7 +186,11 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "Срез списка CJ и общее число отобранных",
-            content = @Content(schema = @Schema(implementation = CjPageDto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = CjPageDto.class),
+                    examples = @ExampleObject(
+                            value = "{\"total\":1,\"items\":[{\"id\":1,\"name\":\"CJ example\",\"draft\":true,\"productId\":10,\"uniqueIdent\":\"CJ-1\"}]}"))
     )
     public CjPageDto getCJv3(@RequestParam(name = "product-id", required = false) Long idProduct,
                              @RequestParam(required = false, defaultValue = "ALL") String sample,
@@ -210,11 +220,11 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",
-            content = @Content(schema = @Schema(implementation = CJFullDtoV3.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CJFullDtoV3.class)))
     @ApiResponse(
             responseCode = "502",
             description = "Сервис product или project недоступен",
-            content = @Content(schema = @Schema(implementation = ErrorMessageDto.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessageDto.class)))
     public CJFullDtoV3 getCJByIdV3(@PathVariable Long id) {
         return cjService.getFullDtoByIdV3(id);
     }
@@ -228,7 +238,7 @@ public class CJController {
     @ApiResponse(
             responseCode = "200",
             description = "Список CJ с BI и шагами; у bi_step — e2eCodes и useCases",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjE2eDto.class))))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjE2eDto.class))))
     public ResponseEntity<List<CjE2eDto>> getCjLinkedToE2e() {
         return ResponseEntity.ok(cjE2eService.getCjLinkedToE2e());
     }
@@ -248,7 +258,10 @@ public class CJController {
     @ApiResponse(
             responseCode = "201",
             description = "CJ создан",
-            content = @Content(schema = @Schema(implementation = CjIdResponseDto.class))
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = CjIdResponseDto.class),
+                    examples = @ExampleObject(value = "{\"id\":1}"))
     )
     public ResponseEntity<CjIdResponseDto> createCjFromBpmnFile(
             @RequestPart("file") MultipartFile file,
@@ -303,6 +316,13 @@ public class CJController {
     @ApiResponse(responseCode = "200", description = "Атрибуты обновлены")
     public ResponseEntity<Void> patchCjAttributes(
             @PathVariable Long id,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjAttributesPatchDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"CJ example\",\"userPortrait\":\"portrait\"}")))
             @RequestBody(required = false) CjAttributesPatchDto body,
             @RequestHeader(value = USER_ID_HEADER) Long userId) {
         cjService.patchAttributes(id, body, userId);
@@ -319,12 +339,19 @@ public class CJController {
                     + "Опционально принимает классификацию: cjType, cjStatus, dateStartPlan, dateEndPlan, userStory, categories. "
                     + "categories пустой или отсутствует — CJ без категорий. "
                     + "В ответе — созданный CJ с атрибутами классификации. "
-                    + "Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR)."
+                    + "Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR).",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CJTagsDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"CJ example\",\"user_portrait\":\"portrait\",\"draft\":true,\"idProduct\":10}")))
     )
     @ApiResponse(
             responseCode = "200",
             description = "Созданный CJ",
-            content = @Content(schema = @Schema(implementation = CjResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjResponseDto.class))
     )
     public ResponseEntity<CjResponseDto> createCJ(@RequestHeader(value = USER_ID_HEADER) Long userId,
                                                   @RequestBody CJTagsDto cj) {
@@ -337,12 +364,19 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Полная замена CJ (PUT)",
-            description = "Заменяет атрибуты CJ. Если CJ опубликован — вернёт 409. Требуется право `EDIT_ARTIFACT`."
+            description = "Заменяет атрибуты CJ. Если CJ опубликован — вернёт 409. Требуется право `EDIT_ARTIFACT`.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CJTagsDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"CJ example\",\"user_portrait\":\"portrait\",\"draft\":true,\"idProduct\":10}")))
     )
     @ApiResponse(
             responseCode = "200",
             description = "Обновлённый CJ",
-            content = @Content(schema = @Schema(implementation = CjResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjResponseDto.class))
     )
     public ResponseEntity<CjResponseDto> editCJById(@PathVariable Long id, @RequestBody(required = false) CJTagsDto cjDto) {
         if (cjDto == null) {
@@ -371,12 +405,19 @@ public class CJController {
                     + "теги, владельцы, а также классификацию — cjType, cjStatus, dateStartPlan, dateEndPlan, "
                     + "userStory, categories. Отсутствие поля — не менять; null для скаляров — очистить; "
                     + "categories: [] снимает все привязки. Состав CJ (этапы, BI) не меняется. "
-                    + "Если CJ опубликован — 409. Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR)."
+                    + "Если CJ опубликован — 409. Роли модуля СХ (CX_SPECIALIST / CX_ADMINISTRATOR / ADMINISTRATOR).",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CJTagsDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"name\":\"CJ example\",\"draft\":true}")))
     )
     @ApiResponse(
             responseCode = "200",
             description = "Обновлённый CJ",
-            content = @Content(schema = @Schema(implementation = CjResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjResponseDto.class))
     )
     public ResponseEntity<CjResponseDto> updateCJById(@PathVariable Long id, @RequestBody CJTagsDto cjDto) {
         CJ currentCJ = cjService.getById(id);
@@ -417,7 +458,14 @@ public class CJController {
     @ApiStandardErrors
     @Operation(
             summary = "Сохранение ссылки на дашборд CJ",
-            description = "Сохраняет/обновляет ссылку на дашборд мониторинга CJ. Заголовки не требуются (исключение в HeaderInterceptor: `/api/v1/cj/`)."
+            description = "Сохраняет/обновляет ссылку на дашборд мониторинга CJ. Заголовки не требуются (исключение в HeaderInterceptor: `/api/v1/cj/`).",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = DashboardLinkDTO.class),
+                            examples = @ExampleObject(
+                                    value = "{\"dashboardLink\":\"https://dashboard.example/cj/1\"}")))
     )
     @ApiResponse(responseCode = "200", description = "Ссылка сохранена")
     public ResponseEntity<Void> savingLinkCJ(@PathVariable Long id,

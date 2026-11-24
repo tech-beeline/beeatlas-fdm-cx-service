@@ -93,8 +93,7 @@ public class BusinessInteractionService {
     }
 
     public List<BIDto> getBIByFilter(String text, Long idProduct, BIStatus idStatus, Boolean isDraft, Long userId) {
-        Specification<BI> spec = Specification
-                .where(BiSpecification.hasProductId(idProduct))
+        Specification<BI> spec = BiSpecification.hasProductId(idProduct)
                 .and(BiSpecification.hasNameContaining(text).or(BiSpecification.hasBINumberContaining(text)))
                 .and(BiSpecification.hasStatusId(idStatus))
                 .and(BiSpecification.isDeletedDateNull())

@@ -14,6 +14,7 @@ import java.util.List;
 @Builder
 public class StepDtoV3 {
 
+    @Builder.Default
     private List<BIDtoV3> bi = new ArrayList<>();
 
     private Long id;
