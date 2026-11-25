@@ -4,6 +4,7 @@
 
 package ru.beeline.cxbackend.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 import ru.beeline.cxbackend.dto.GetProductsByIdsDTO;
 import ru.beeline.cxbackend.dto.ProductInterfaceDTO;
 import ru.beeline.cxbackend.dto.bistep.BiStepE2eGroupDto;
@@ -22,6 +24,7 @@ import ru.beeline.cxbackend.exception.BadGatewayException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 
@@ -37,6 +40,27 @@ public class ProductClient {
                          RestTemplate restTemplate) {
         this.productServerUrl = productServerUrl;
         this.restTemplate = restTemplate;
+    }
+
+    public Optional<E2eCardDto> getReferenceE2eByCode(String code) {
+        try {
+            var uri = UriComponentsBuilder.fromUriString(productServerUrl)
+                    .path("/api/v1/e2e/{code}").encode().buildAndExpand(code).toUri();
+            var response = restTemplate.getForEntity(uri, E2eReferenceResponse.class);
+            var body = response.getBody();
+            if (response.getStatusCode() != HttpStatus.OK || body == null || body.e2e() == null) {
+                throw new BadGatewayException("Не удалось проверить эталон");
+            }
+            return Optional.of(body.e2e());
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        } catch (org.springframework.web.client.RestClientException e) {
+            throw new BadGatewayException("Не удалось проверить эталон", e);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record E2eReferenceResponse(E2eCardDto e2e) {
     }
 
     public List<GetProductsByIdsDTO> getProductsByIds(List<Integer> ids) {

@@ -14,7 +14,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.beeline.cxbackend.annotation.ApiStandardErrors;
@@ -43,6 +45,18 @@ public class BiStepController {
     @ApiResponse(responseCode = "200", description = "Сохранённый эталон или пара null")
     public BiStepReferenceProcessDto getReferenceProcess(@PathVariable("code") String code) {
         return biStepReferenceProcessService.getByCode(code);
+    }
+
+    @PatchMapping("/bi-step/{code}/reference-process")
+    @CustomHeaders
+    @ApiStandardErrors
+    @ApiResponse(responseCode = "502", description = "Не удалось проверить эталон")
+    @Operation(summary = "Утвердить или снять эталон процесса шага BI")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
+            mediaType = "application/json", schema = @Schema(implementation = BiStepReferenceProcessDto.class)))
+    public BiStepReferenceProcessDto patchReferenceProcess(@PathVariable("code") String code,
+                                                         @RequestBody(required = false) String body) {
+        return biStepReferenceProcessService.updateByCode(code, body);
     }
 
     @GetMapping(value = "/bi-step/{code}")
