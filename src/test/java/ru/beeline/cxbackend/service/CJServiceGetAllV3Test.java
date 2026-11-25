@@ -65,7 +65,7 @@ class CJServiceGetAllV3Test {
             dto.setUniqueIdent(cj.getUniqueIdent());
             return dto;
         });
-        lenient().when(cjCategoryRepository.findIdsByParentId(anyLong())).thenReturn(List.of());
+        lenient().when(cjCategoryRepository.findActiveIdsByParentId(anyLong())).thenReturn(List.of());
         lenient().when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(anyLong())).thenReturn(List.of());
     }
 
@@ -259,8 +259,8 @@ class CJServiceGetAllV3Test {
                 cj(2L, "b", null, false, null),
                 cj(1L, "c", null, false, null)
         ));
-        when(cjCategoryRepository.findIdsByParentId(10L)).thenReturn(List.of());
-        when(cjCategoryRepository.findIdsByParentId(20L)).thenReturn(List.of());
+        when(cjCategoryRepository.findActiveIdsByParentId(10L)).thenReturn(List.of());
+        when(cjCategoryRepository.findActiveIdsByParentId(20L)).thenReturn(List.of());
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
                 .thenAnswer(invocation -> {
                     Collection<Long> ids = invocation.getArgument(0);
@@ -286,8 +286,8 @@ class CJServiceGetAllV3Test {
                 cj(2L, "child-link", null, false, null),
                 cj(1L, "other", null, false, null)
         ));
-        when(cjCategoryRepository.findIdsByParentId(10L)).thenReturn(List.of(11L));
-        when(cjCategoryRepository.findIdsByParentId(11L)).thenReturn(List.of());
+        when(cjCategoryRepository.findActiveIdsByParentId(10L)).thenReturn(List.of(11L));
+        when(cjCategoryRepository.findActiveIdsByParentId(11L)).thenReturn(List.of());
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
                 .thenAnswer(invocation -> {
                     Collection<Long> ids = invocation.getArgument(0);

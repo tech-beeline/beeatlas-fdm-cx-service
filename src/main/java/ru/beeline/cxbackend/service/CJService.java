@@ -1268,7 +1268,7 @@ public class CJService {
         }
         while (!queue.isEmpty()) {
             Long parentId = queue.poll();
-            List<Long> children = cjCategoryRepository.findIdsByParentId(parentId);
+            List<Long> children = cjCategoryRepository.findActiveIdsByParentId(parentId);
             if (children == null) {
                 continue;
             }

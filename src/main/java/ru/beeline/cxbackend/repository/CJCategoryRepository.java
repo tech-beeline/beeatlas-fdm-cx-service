@@ -16,14 +16,6 @@ import java.util.Optional;
 @Repository
 public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
 
-    boolean existsByNameAndParentIdIsNull(String name);
-
-    boolean existsByNameAndParentId(String name, Long parentId);
-
-    boolean existsByNameAndParentIdIsNullAndIdNot(String name, Long id);
-
-    boolean existsByNameAndParentIdAndIdNot(String name, Long parentId, Long id);
-
     boolean existsByNameAndParentIdIsNullAndDeletedDateIsNull(String name);
 
     boolean existsByNameAndParentIdAndDeletedDateIsNull(String name, Long parentId);
@@ -38,10 +30,13 @@ public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
 
     List<CJCategory> findByDeletedDateIsNullOrderByIdAsc();
 
+    /** Все дочерние id (включая soft-deleted) — для проверки циклов в графе parent_id. */
     @Query("select c.id from CJCategory c where c.parentId = :parentId")
     List<Long> findIdsByParentId(@Param("parentId") Long parentId);
 
-    List<CJCategory> findByParentIdOrderByIdAsc(Long parentId);
+    /** Только активные дочерние id — для expand фильтра и справочника. */
+    @Query("select c.id from CJCategory c where c.parentId = :parentId and c.deletedDate is null")
+    List<Long> findActiveIdsByParentId(@Param("parentId") Long parentId);
 
     List<CJCategory> findByParentIdAndDeletedDateIsNullOrderByIdAsc(Long parentId);
 

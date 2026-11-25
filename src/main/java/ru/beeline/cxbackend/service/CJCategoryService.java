@@ -207,25 +207,11 @@ public class CJCategoryService {
         return ids == null ? List.of() : ids;
     }
 
-    private boolean nameExistsOnLevel(String name, Long parentId) {
-        if (parentId == null) {
-            return categoryRepository.existsByNameAndParentIdIsNull(name);
-        }
-        return categoryRepository.existsByNameAndParentId(name, parentId);
-    }
-
     private boolean nameExistsOnActiveLevel(String name, Long parentId) {
         if (parentId == null) {
             return categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNull(name);
         }
         return categoryRepository.existsByNameAndParentIdAndDeletedDateIsNull(name, parentId);
-    }
-
-    private boolean nameTakenByAnother(String name, Long parentId, Long id) {
-        if (parentId == null) {
-            return categoryRepository.existsByNameAndParentIdIsNullAndIdNot(name, id);
-        }
-        return categoryRepository.existsByNameAndParentIdAndIdNot(name, parentId, id);
     }
 
     private boolean nameTakenByAnotherActive(String name, Long parentId, Long id) {
