@@ -126,8 +126,9 @@ public class CJCategoryController {
     @ApiResponse(responseCode = "200", description = "Категория изменена")
     public ResponseEntity<Void> update(
             @PathVariable Long id,
-            @RequestBody(required = false) CjCategoryUpdateRequestDto body) {
-        categoryService.update(id, body);
+            @RequestBody(required = false) CjCategoryUpdateRequestDto body,
+            @RequestHeader(USER_ID_HEADER) Long userId) {
+        categoryService.update(id, body, userId);
         return ResponseEntity.ok().build();
     }
 

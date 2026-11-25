@@ -101,13 +101,14 @@ public class CJCategoryService {
     }
 
     @Transactional
-    public void update(Long id, CjCategoryUpdateRequestDto body) {
+    public void update(Long id, CjCategoryUpdateRequestDto body, Long userId) {
         if (body == null || (body.getName() == null && body.getParentId() == null)) {
             throw new BadRequestException("Тело запроса не передано");
         }
-        CJCategory category = categoryRepository.findById(id)
+        CJCategory category = categoryRepository.findByIdAndDeletedDateIsNull(id)
                 .orElseThrow(() -> new NotFoundException("Категория с id = " + id + " не найдена"));
-        log.info("Изменение категории CJ: id={}, name={}, parentId={}", id, body.getName(), body.getParentId());
+        log.info("Изменение категории CJ: id={}, name={}, parentId={}, userId={}",
+                id, body.getName(), body.getParentId(), userId);
 
         String name = category.getName();
         Long parentId = category.getParentId();
@@ -120,14 +121,16 @@ public class CJCategoryService {
         if (body.getParentId() != null) {
             parentId = resolveParentId(id, body.getParentId());
         }
-        if (nameTakenByAnother(name, parentId, id)) {
+        if (nameTakenByAnotherActive(name, parentId, id)) {
             throw new BadRequestException("Категория с названием '" + name + "' уже существует на этом уровне");
         }
 
         category.setName(name);
         category.setParentId(parentId);
+        category.setOwnerId(userId);
+        category.setLastModifiedDate(new Date());
         categoryRepository.save(category);
-        log.info("Категория CJ изменена: id={}, name={}, parentId={}", id, name, parentId);
+        log.info("Категория CJ изменена: id={}, name={}, parentId={}, ownerId={}", id, name, parentId, userId);
     }
 
     @Transactional
@@ -182,7 +185,7 @@ public class CJCategoryService {
         if (parentId.equals(id) || isDescendant(id, parentId)) {
             throw new BadRequestException("Категория не может быть родителем самой себя или своего потомка");
         }
-        if (!categoryRepository.existsById(parentId)) {
+        if (!categoryRepository.existsByIdAndDeletedDateIsNull(parentId)) {
             throw new NotFoundException("Родительская категория с id = " + parentId + " не найдена");
         }
         return parentId;
@@ -228,6 +231,13 @@ public class CJCategoryService {
             return categoryRepository.existsByNameAndParentIdIsNullAndIdNot(name, id);
         }
         return categoryRepository.existsByNameAndParentIdAndIdNot(name, parentId, id);
+    }
+
+    private boolean nameTakenByAnotherActive(String name, Long parentId, Long id) {
+        if (parentId == null) {
+            return categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNullAndIdNot(name, id);
+        }
+        return categoryRepository.existsByNameAndParentIdAndDeletedDateIsNullAndIdNot(name, parentId, id);
     }
 
     private boolean isBlank(String value) {

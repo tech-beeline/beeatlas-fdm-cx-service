@@ -28,6 +28,10 @@ public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
 
     boolean existsByNameAndParentIdAndDeletedDateIsNull(String name, Long parentId);
 
+    boolean existsByNameAndParentIdIsNullAndDeletedDateIsNullAndIdNot(String name, Long id);
+
+    boolean existsByNameAndParentIdAndDeletedDateIsNullAndIdNot(String name, Long parentId, Long id);
+
     Optional<CJCategory> findByIdAndDeletedDateIsNull(Long id);
 
     boolean existsByIdAndDeletedDateIsNull(Long id);
