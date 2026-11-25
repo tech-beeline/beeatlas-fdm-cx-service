@@ -21,6 +21,7 @@ import ru.beeline.cxbackend.repository.CJCategoryRepository;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -75,22 +76,27 @@ public class CJCategoryService {
     }
 
     @Transactional
-    public Long create(CjCategoryCreateRequestDto body) {
+    public Long create(CjCategoryCreateRequestDto body, Long userId) {
         String name = requireName(body);
-        Long parentId = body.getParentId();
-        log.info("Создание категории CJ: name={}, parentId={}", name, parentId);
-        if (parentId != null && !categoryRepository.existsById(parentId)) {
+        Long parentId = body == null ? null : body.getParentId();
+        log.info("Создание категории CJ: name={}, parentId={}, userId={}", name, parentId, userId);
+        if (parentId != null && !categoryRepository.existsByIdAndDeletedDateIsNull(parentId)) {
             throw new NotFoundException("Родительская категория с id = " + parentId + " не найдена");
         }
-        if (nameExistsOnLevel(name, parentId)) {
+        if (nameExistsOnActiveLevel(name, parentId)) {
             throw new BadRequestException("Категория с названием '" + name + "' уже существует на этом уровне");
         }
 
+        Date now = new Date();
         CJCategory category = new CJCategory();
         category.setName(name);
         category.setParentId(parentId);
+        category.setOwnerId(userId);
+        category.setCreatedDate(now);
+        category.setLastModifiedDate(now);
+        category.setDeletedDate(null);
         Long id = categoryRepository.save(category).getId();
-        log.info("Категория CJ создана: id={}, name={}, parentId={}", id, name, parentId);
+        log.info("Категория CJ создана: id={}, name={}, parentId={}, ownerId={}", id, name, parentId, userId);
         return id;
     }
 
@@ -208,6 +214,13 @@ public class CJCategoryService {
             return categoryRepository.existsByNameAndParentIdIsNull(name);
         }
         return categoryRepository.existsByNameAndParentId(name, parentId);
+    }
+
+    private boolean nameExistsOnActiveLevel(String name, Long parentId) {
+        if (parentId == null) {
+            return categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNull(name);
+        }
+        return categoryRepository.existsByNameAndParentIdAndDeletedDateIsNull(name, parentId);
     }
 
     private boolean nameTakenByAnother(String name, Long parentId, Long id) {

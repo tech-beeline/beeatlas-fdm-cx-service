@@ -98,67 +98,87 @@ class CJCategoryServiceTest {
 
     @Test
     void create_rootCategory() {
-        when(categoryRepository.existsByNameAndParentIdIsNull("Продажи")).thenReturn(false);
+        when(categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNull("Продажи")).thenReturn(false);
         when(categoryRepository.save(any())).thenAnswer(invocation -> {
             CJCategory category = invocation.getArgument(0);
             category.setId(7L);
             return category;
         });
 
-        Long id = service.create(request("Продажи", null));
+        Long id = service.create(request("Продажи", null), 100L);
 
         assertThat(id).isEqualTo(7L);
         ArgumentCaptor<CJCategory> captor = ArgumentCaptor.forClass(CJCategory.class);
         verify(categoryRepository).save(captor.capture());
         assertThat(captor.getValue().getName()).isEqualTo("Продажи");
         assertThat(captor.getValue().getParentId()).isNull();
+        assertThat(captor.getValue().getOwnerId()).isEqualTo(100L);
+        assertThat(captor.getValue().getCreatedDate()).isNotNull();
+        assertThat(captor.getValue().getLastModifiedDate()).isNotNull();
+        assertThat(captor.getValue().getDeletedDate()).isNull();
     }
 
     @Test
     void create_childCategory() {
-        when(categoryRepository.existsById(3L)).thenReturn(true);
-        when(categoryRepository.existsByNameAndParentId("Оплата", 3L)).thenReturn(false);
+        when(categoryRepository.existsByIdAndDeletedDateIsNull(3L)).thenReturn(true);
+        when(categoryRepository.existsByNameAndParentIdAndDeletedDateIsNull("Оплата", 3L)).thenReturn(false);
         when(categoryRepository.save(any())).thenAnswer(invocation -> {
             CJCategory category = invocation.getArgument(0);
             category.setId(8L);
             return category;
         });
 
-        Long id = service.create(request("  Оплата  ", 3L));
+        Long id = service.create(request("  Оплата  ", 3L), 55L);
 
         assertThat(id).isEqualTo(8L);
         ArgumentCaptor<CJCategory> captor = ArgumentCaptor.forClass(CJCategory.class);
         verify(categoryRepository).save(captor.capture());
         assertThat(captor.getValue().getName()).isEqualTo("Оплата");
         assertThat(captor.getValue().getParentId()).isEqualTo(3L);
+        assertThat(captor.getValue().getOwnerId()).isEqualTo(55L);
     }
 
     @Test
     void create_blankName_returns400() {
-        assertThatThrownBy(() -> service.create(request("  ", null)))
+        assertThatThrownBy(() -> service.create(request("  ", null), 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Название категории не передано");
         verify(categoryRepository, never()).save(any());
     }
 
     @Test
-    void create_missingParent_returns404() {
-        when(categoryRepository.existsById(99L)).thenReturn(false);
+    void create_missingOrDeletedParent_returns404() {
+        when(categoryRepository.existsByIdAndDeletedDateIsNull(99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.create(request("Новая", 99L)))
+        assertThatThrownBy(() -> service.create(request("Новая", 99L), 1L))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Родительская категория с id = 99 не найдена");
         verify(categoryRepository, never()).save(any());
     }
 
     @Test
-    void create_duplicateOnSameLevel_returns400() {
-        when(categoryRepository.existsByNameAndParentIdIsNull("Продажи")).thenReturn(true);
+    void create_duplicateAmongActive_returns400() {
+        when(categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNull("Продажи")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(request("Продажи", null)))
+        assertThatThrownBy(() -> service.create(request("Продажи", null), 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Категория с названием 'Продажи' уже существует на этом уровне");
         verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void create_sameNameAsDeleted_allowsCreate() {
+        when(categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNull("Продажи")).thenReturn(false);
+        when(categoryRepository.save(any())).thenAnswer(invocation -> {
+            CJCategory category = invocation.getArgument(0);
+            category.setId(9L);
+            return category;
+        });
+
+        Long id = service.create(request("Продажи", null), 7L);
+
+        assertThat(id).isEqualTo(9L);
+        verify(categoryRepository).save(any());
     }
 
     @Test

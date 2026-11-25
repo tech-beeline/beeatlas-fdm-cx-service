@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.beeline.cxbackend.annotation.ApiErrorCodes;
@@ -33,6 +34,8 @@ import ru.beeline.cxbackend.dto.CjCategoryUpdateRequestDto;
 import ru.beeline.cxbackend.service.CJCategoryService;
 
 import java.util.List;
+
+import static ru.beeline.cxbackend.utils.Constant.USER_ID_HEADER;
 
 @RestController
 @RequestMapping("/api/cx/v1/references")
@@ -99,8 +102,9 @@ public class CJCategoryController {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjCategoryCreateResponseDto.class))
     )
     public ResponseEntity<CjCategoryCreateResponseDto> create(
-            @RequestBody(required = false) CjCategoryCreateRequestDto body) {
-        Long id = categoryService.create(body);
+            @RequestBody(required = false) CjCategoryCreateRequestDto body,
+            @RequestHeader(USER_ID_HEADER) Long userId) {
+        Long id = categoryService.create(body, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(new CjCategoryCreateResponseDto(id));
     }
 

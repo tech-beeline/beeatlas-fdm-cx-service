@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
@@ -22,6 +23,14 @@ public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
     boolean existsByNameAndParentIdIsNullAndIdNot(String name, Long id);
 
     boolean existsByNameAndParentIdAndIdNot(String name, Long parentId, Long id);
+
+    boolean existsByNameAndParentIdIsNullAndDeletedDateIsNull(String name);
+
+    boolean existsByNameAndParentIdAndDeletedDateIsNull(String name, Long parentId);
+
+    Optional<CJCategory> findByIdAndDeletedDateIsNull(Long id);
+
+    boolean existsByIdAndDeletedDateIsNull(Long id);
 
     @Query("select c.id from CJCategory c where c.parentId = :parentId")
     List<Long> findIdsByParentId(@Param("parentId") Long parentId);
