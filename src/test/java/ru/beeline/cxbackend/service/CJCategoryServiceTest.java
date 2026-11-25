@@ -40,10 +40,10 @@ class CJCategoryServiceTest {
     private CJCategoryService service;
 
     @Test
-    void list_returnsAllWithParent() {
-        when(categoryRepository.findAll()).thenReturn(List.of(
-                category(2L, "Онбординг", 1L),
-                category(1L, "Продажи", null)
+    void list_returnsActiveWithParent() {
+        when(categoryRepository.findByDeletedDateIsNullOrderByIdAsc()).thenReturn(List.of(
+                category(1L, "Продажи", null),
+                category(2L, "Онбординг", 1L)
         ));
 
         List<CjCategoryDto> categories = service.list();
@@ -57,16 +57,16 @@ class CJCategoryServiceTest {
 
     @Test
     void list_empty() {
-        when(categoryRepository.findAll()).thenReturn(List.of());
+        when(categoryRepository.findByDeletedDateIsNullOrderByIdAsc()).thenReturn(List.of());
 
         assertThat(service.list()).isEmpty();
     }
 
     @Test
     void tree_buildsHierarchy() {
-        when(categoryRepository.findAll()).thenReturn(List.of(
-                category(2L, "Онбординг", 1L),
+        when(categoryRepository.findByDeletedDateIsNullOrderByIdAsc()).thenReturn(List.of(
                 category(1L, "Продажи", null),
+                category(2L, "Онбординг", 1L),
                 category(3L, "Шаг", 2L)
         ));
 
@@ -82,16 +82,16 @@ class CJCategoryServiceTest {
 
     @Test
     void tree_empty() {
-        when(categoryRepository.findAll()).thenReturn(List.of());
+        when(categoryRepository.findByDeletedDateIsNullOrderByIdAsc()).thenReturn(List.of());
 
         assertThat(service.tree()).isEmpty();
     }
 
     @Test
     void tree_rootsOrderedById() {
-        when(categoryRepository.findAll()).thenReturn(List.of(
-                category(3L, "Б", null),
-                category(1L, "А", null)
+        when(categoryRepository.findByDeletedDateIsNullOrderByIdAsc()).thenReturn(List.of(
+                category(1L, "А", null),
+                category(3L, "Б", null)
         ));
 
         assertThat(service.tree()).extracting(CjCategoryTreeNodeDto::getId).containsExactly(1L, 3L);
@@ -326,30 +326,34 @@ class CJCategoryServiceTest {
     }
 
     @Test
-    void delete_category() {
-        when(categoryRepository.existsById(5L)).thenReturn(true);
-        when(categoryRepository.findByParentIdOrderByIdAsc(5L)).thenReturn(List.of());
+    void delete_softDeletesCategory() {
+        CJCategory category = category(5L, "Продажи", null);
+        when(categoryRepository.findByIdAndDeletedDateIsNull(5L)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByParentIdAndDeletedDateIsNullOrderByIdAsc(5L)).thenReturn(List.of());
         when(relationRepository.findCjIdsByCategoryId(5L)).thenReturn(List.of());
 
         service.delete(5L);
 
-        verify(categoryRepository).deleteById(5L);
-    }
-
-    @Test
-    void delete_missingCategory_returns404() {
-        when(categoryRepository.existsById(9L)).thenReturn(false);
-
-        assertThatThrownBy(() -> service.delete(9L))
-                .isInstanceOf(NotFoundException.class)
-                .hasMessage("Категория с id = 9 не найдена");
+        assertThat(category.getDeletedDate()).isNotNull();
+        verify(categoryRepository).save(category);
         verify(categoryRepository, never()).deleteById(any());
     }
 
     @Test
-    void delete_withChildren_returns400() {
-        when(categoryRepository.existsById(5L)).thenReturn(true);
-        when(categoryRepository.findByParentIdOrderByIdAsc(5L)).thenReturn(List.of(
+    void delete_missingOrAlreadyDeleted_returns404() {
+        when(categoryRepository.findByIdAndDeletedDateIsNull(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(9L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Категория с id = 9 не найдена");
+        verify(categoryRepository, never()).save(any());
+        verify(categoryRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void delete_withActiveChildren_returns400() {
+        when(categoryRepository.findByIdAndDeletedDateIsNull(5L)).thenReturn(Optional.of(category(5L, "Продажи", null)));
+        when(categoryRepository.findByParentIdAndDeletedDateIsNullOrderByIdAsc(5L)).thenReturn(List.of(
                 category(6L, "Онбординг", 5L),
                 category(7L, "Оплата", 5L)
         ));
@@ -357,19 +361,33 @@ class CJCategoryServiceTest {
         assertThatThrownBy(() -> service.delete(5L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Категория используется: есть дочерние категории (Онбординг, Оплата)");
-        verify(categoryRepository, never()).deleteById(any());
+        verify(categoryRepository, never()).save(any());
         verify(relationRepository, never()).findCjIdsByCategoryId(any());
     }
 
     @Test
+    void delete_withOnlySoftDeletedChildren_allowsDelete() {
+        CJCategory category = category(5L, "Продажи", null);
+        when(categoryRepository.findByIdAndDeletedDateIsNull(5L)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByParentIdAndDeletedDateIsNullOrderByIdAsc(5L)).thenReturn(List.of());
+        when(relationRepository.findCjIdsByCategoryId(5L)).thenReturn(List.of());
+
+        service.delete(5L);
+
+        assertThat(category.getDeletedDate()).isNotNull();
+        verify(categoryRepository).save(category);
+    }
+
+    @Test
     void delete_withLinkedCj_returns400() {
-        when(categoryRepository.existsById(5L)).thenReturn(true);
-        when(categoryRepository.findByParentIdOrderByIdAsc(5L)).thenReturn(List.of());
+        when(categoryRepository.findByIdAndDeletedDateIsNull(5L)).thenReturn(Optional.of(category(5L, "Продажи", null)));
+        when(categoryRepository.findByParentIdAndDeletedDateIsNullOrderByIdAsc(5L)).thenReturn(List.of());
         when(relationRepository.findCjIdsByCategoryId(5L)).thenReturn(List.of(10L, 12L));
 
         assertThatThrownBy(() -> service.delete(5L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Категория используется: есть привязанные CJ (10, 12)");
+        verify(categoryRepository, never()).save(any());
         verify(categoryRepository, never()).deleteById(any());
     }
 

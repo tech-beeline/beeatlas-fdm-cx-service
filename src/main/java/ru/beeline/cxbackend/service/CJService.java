@@ -304,7 +304,7 @@ public class CJService {
                 if (categoryId == null) {
                     continue;
                 }
-                if (!cjCategoryRepository.existsById(categoryId)) {
+                if (!cjCategoryRepository.existsByIdAndDeletedDateIsNull(categoryId)) {
                     throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
                 }
             }
@@ -450,7 +450,7 @@ public class CJService {
                 if (categoryId == null) {
                     continue;
                 }
-                if (!cjCategoryRepository.existsById(categoryId)) {
+                if (!cjCategoryRepository.existsByIdAndDeletedDateIsNull(categoryId)) {
                     throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
                 }
             }
@@ -880,7 +880,7 @@ public class CJService {
                 if (categoryId == null) {
                     continue;
                 }
-                if (!cjCategoryRepository.existsById(categoryId)) {
+                if (!cjCategoryRepository.existsByIdAndDeletedDateIsNull(categoryId)) {
                     throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
                 }
             }

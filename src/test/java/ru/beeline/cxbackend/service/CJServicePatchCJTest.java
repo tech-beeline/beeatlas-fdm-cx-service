@@ -92,8 +92,8 @@ class CJServicePatchCJTest {
         status.setId(1L);
         when(cjTypeRepository.findById(2L)).thenReturn(java.util.Optional.of(type));
         when(cjStatusRepository.findById(1L)).thenReturn(java.util.Optional.of(status));
-        when(cjCategoryRepository.existsById(1L)).thenReturn(true);
-        when(cjCategoryRepository.existsById(2L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(1L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(2L)).thenReturn(true);
         when(cjCategoryRelationRepository.findAllByCjId(10L)).thenReturn(List.of(relation(10L, 9L)));
         when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
         when(cjTechOwnerRepository.findAllByCj_Id(10L)).thenReturn(List.of());
@@ -181,7 +181,7 @@ class CJServicePatchCJTest {
     @Test
     void unknownCategory_400() {
         CJ cj = draftCj(14L);
-        when(cjCategoryRepository.existsById(99L)).thenReturn(false);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(99L)).thenReturn(false);
 
         CJTagsDto dto = new CJTagsDto();
         dto.setCategories(List.of(99L));

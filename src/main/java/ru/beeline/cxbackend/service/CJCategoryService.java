@@ -20,7 +20,6 @@ import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,8 +38,7 @@ public class CJCategoryService {
 
     @Transactional(readOnly = true)
     public List<CjCategoryDto> list() {
-        List<CJCategory> categories = new ArrayList<>(categoryRepository.findAll());
-        categories.sort(Comparator.comparing(CJCategory::getId));
+        List<CJCategory> categories = categoryRepository.findByDeletedDateIsNullOrderByIdAsc();
         log.info("Список категорий CJ: всего={}", categories.size());
         return categories.stream()
                 .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
@@ -49,7 +47,7 @@ public class CJCategoryService {
 
     @Transactional(readOnly = true)
     public List<CjCategoryTreeNodeDto> tree() {
-        List<CJCategory> categories = categoryRepository.findAll();
+        List<CJCategory> categories = categoryRepository.findByDeletedDateIsNullOrderByIdAsc();
         Map<Long, List<CJCategory>> childrenByParent = new HashMap<>();
         List<CJCategory> roots = new ArrayList<>();
         for (CJCategory category : categories) {
@@ -59,9 +57,6 @@ public class CJCategoryService {
                 childrenByParent.computeIfAbsent(category.getParentId(), key -> new ArrayList<>()).add(category);
             }
         }
-        Comparator<CJCategory> byId = Comparator.comparing(CJCategory::getId);
-        roots.sort(byId);
-        childrenByParent.values().forEach(children -> children.sort(byId));
         log.info("Дерево категорий CJ: всего={}, корней={}", categories.size(), roots.size());
 
         Set<Long> visited = new HashSet<>();
@@ -135,12 +130,11 @@ public class CJCategoryService {
 
     @Transactional
     public void delete(Long id) {
-        if (!categoryRepository.existsById(id)) {
-            throw new NotFoundException("Категория с id = " + id + " не найдена");
-        }
+        CJCategory category = categoryRepository.findByIdAndDeletedDateIsNull(id)
+                .orElseThrow(() -> new NotFoundException("Категория с id = " + id + " не найдена"));
         log.info("Удаление категории CJ: id={}", id);
 
-        List<CJCategory> children = categoryRepository.findByParentIdOrderByIdAsc(id);
+        List<CJCategory> children = categoryRepository.findByParentIdAndDeletedDateIsNullOrderByIdAsc(id);
         if (children != null && !children.isEmpty()) {
             String names = children.stream().map(CJCategory::getName).collect(Collectors.joining(", "));
             throw new BadRequestException("Категория используется: есть дочерние категории (" + names + ")");
@@ -151,8 +145,9 @@ public class CJCategoryService {
             throw new BadRequestException("Категория используется: есть привязанные CJ (" + ids + ")");
         }
 
-        categoryRepository.deleteById(id);
-        log.info("Категория CJ удалена: id={}", id);
+        category.setDeletedDate(new Date());
+        categoryRepository.save(category);
+        log.info("Категория CJ мягко удалена: id={}, deletedDate={}", id, category.getDeletedDate());
     }
 
     private CjCategoryTreeNodeDto toNode(CJCategory category,

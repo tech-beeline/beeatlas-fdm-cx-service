@@ -97,7 +97,7 @@ class CJServiceCreateCJTest {
         CJStatus status = status(1L, "IN_USE", "В эксплуатации");
         when(cjTypeRepository.findById(2L)).thenReturn(Optional.of(type));
         when(cjStatusRepository.findById(1L)).thenReturn(Optional.of(status));
-        when(cjCategoryRepository.existsById(1L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(1L)).thenReturn(true);
         when(cjCategoryRelationRepository.findAllByCjId(any())).thenReturn(List.of());
         when(cjTechOwnerRepository.findAllByCj_Id(any())).thenReturn(List.of());
         when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(42L)).thenReturn(List.of(category(1L, "Продажи", null)));
@@ -210,7 +210,7 @@ class CJServiceCreateCJTest {
 
     @Test
     void create_unknownCategory_400() {
-        when(cjCategoryRepository.existsById(99L)).thenReturn(false);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(99L)).thenReturn(false);
 
         CJTagsDto dto = new CJTagsDto();
         dto.setName("bad category");

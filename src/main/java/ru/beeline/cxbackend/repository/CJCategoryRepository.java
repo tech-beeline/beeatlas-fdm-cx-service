@@ -36,13 +36,18 @@ public interface CJCategoryRepository extends JpaRepository<CJCategory, Long> {
 
     boolean existsByIdAndDeletedDateIsNull(Long id);
 
+    List<CJCategory> findByDeletedDateIsNullOrderByIdAsc();
+
     @Query("select c.id from CJCategory c where c.parentId = :parentId")
     List<Long> findIdsByParentId(@Param("parentId") Long parentId);
 
     List<CJCategory> findByParentIdOrderByIdAsc(Long parentId);
 
+    List<CJCategory> findByParentIdAndDeletedDateIsNullOrderByIdAsc(Long parentId);
+
     @Query("select c from CJCategory c"
-            + " where c.id in (select r.categoryId from CJCategoryRelation r where r.cjId = :cjId)"
+            + " where c.deletedDate is null"
+            + " and c.id in (select r.categoryId from CJCategoryRelation r where r.cjId = :cjId)"
             + " order by c.id")
     List<CJCategory> findAllByCjIdOrderByIdAsc(@Param("cjId") Long cjId);
 }
