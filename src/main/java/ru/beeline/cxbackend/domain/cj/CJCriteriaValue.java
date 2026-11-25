@@ -4,9 +4,12 @@
 
 package ru.beeline.cxbackend.domain.cj;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +18,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Getter
 @Setter
@@ -38,4 +42,17 @@ public class CJCriteriaValue {
 
     @Column(nullable = false)
     private Short grade;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private JsonNode details;
+
+    @Column(columnDefinition = "text")
+    private String comment;
+
+    @Column(name = "evaluated_by")
+    private Long evaluatedBy;
+
+    @Column(name = "evaluated_at")
+    private Date evaluatedAt;
 }

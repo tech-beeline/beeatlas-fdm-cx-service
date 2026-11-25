@@ -11,10 +11,13 @@ import org.springframework.stereotype.Repository;
 import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CJCriteriaValueRepository extends JpaRepository<CJCriteriaValue, Long> {
 
     @Query("select distinct v.cjId from CJCriteriaValue v where v.criteriaId = :criteriaId order by v.cjId")
     List<Long> findCjIdsByCriteriaId(@Param("criteriaId") Integer criteriaId);
+
+    Optional<CJCriteriaValue> findByCjIdAndCriteriaId(Long cjId, Integer criteriaId);
 }
