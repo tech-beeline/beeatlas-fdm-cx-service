@@ -14,9 +14,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ru.beeline.cxbackend.annotation.ApiErrorCodes;
 import ru.beeline.cxbackend.annotation.ApiStandardErrors;
+import ru.beeline.cxbackend.annotation.CustomHeaders;
 import ru.beeline.cxbackend.dto.CjCriteriaDto;
 import ru.beeline.cxbackend.service.CJCriteriaService;
 
@@ -25,8 +29,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/cx/v1")
 @RequiredArgsConstructor
-@Tag(name = "CJ Criteria", description = "Справочник критериев CJ. Просмотр доступен всем авторизованным пользователям.")
+@Tag(name = "CJ Criteria", description = "Справочник критериев CJ. Просмотр доступен всем авторизованным пользователям. Создание и изменение — администратору.")
 public class CJCriteriaController {
+
+    private static final String UPSERT_EXAMPLE = "{\"name\":\"criticality\",\"description\":\"Критичность\","
+            + "\"type\":\"evaluative\",\"interval\":4,\"threshold\":null,\"revers\":false,"
+            + "\"minDesc\":\"Стандартный\",\"maxDesc\":\"Критичный\"}";
 
     private final CJCriteriaService criteriaService;
 
@@ -49,5 +57,34 @@ public class CJCriteriaController {
     )
     public ResponseEntity<List<CjCriteriaDto>> list() {
         return ResponseEntity.ok(criteriaService.list());
+    }
+
+    @CustomHeaders
+    @PutMapping("/criterias")
+    @ApiStandardErrors
+    @ApiErrorCodes({400, 403})
+    @Operation(
+            summary = "Создание или изменение критерия CJ",
+            description = "Upsert по коду (name) без учёта регистра. Доступ проверяет сервис авторизации (ADMINISTRATOR).",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjCriteriaDto.class),
+                            examples = @ExampleObject(value = UPSERT_EXAMPLE)))
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Критерий создан или обновлён",
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = CjCriteriaDto.class),
+                    examples = @ExampleObject(
+                            value = "{\"id\":1,\"name\":\"criticality\",\"description\":\"Критичность\","
+                                    + "\"type\":\"evaluative\",\"interval\":4,\"threshold\":null,\"revers\":false,"
+                                    + "\"minDesc\":\"Стандартный\",\"maxDesc\":\"Критичный\"}"))
+    )
+    public ResponseEntity<CjCriteriaDto> upsert(@RequestBody(required = false) CjCriteriaDto body) {
+        return ResponseEntity.ok(criteriaService.upsert(body));
     }
 }

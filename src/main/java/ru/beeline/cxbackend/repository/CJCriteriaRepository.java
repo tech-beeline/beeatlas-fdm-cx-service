@@ -9,9 +9,12 @@ import org.springframework.stereotype.Repository;
 import ru.beeline.cxbackend.domain.cj.CJCriteria;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CJCriteriaRepository extends JpaRepository<CJCriteria, Integer> {
 
     List<CJCriteria> findAllByOrderByIdAsc();
+
+    Optional<CJCriteria> findByNameIgnoreCase(String name);
 }
