@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.beeline.cxbackend.annotation.ApiStandardErrors;
 import ru.beeline.cxbackend.annotation.CustomHeaders;
 import ru.beeline.cxbackend.dto.bistep.BiStepContextDto;
+import ru.beeline.cxbackend.dto.bistep.BiStepReferenceProcessDto;
 import ru.beeline.cxbackend.service.BiStepContextService;
+import ru.beeline.cxbackend.service.BiStepReferenceProcessService;
 
 @RestController
 @RequiredArgsConstructor
@@ -32,6 +34,16 @@ import ru.beeline.cxbackend.service.BiStepContextService;
 public class BiStepController {
 
     private final BiStepContextService biStepContextService;
+    private final BiStepReferenceProcessService biStepReferenceProcessService;
+
+    @GetMapping("/bi-step/{code}/reference-process")
+    @CustomHeaders
+    @ApiStandardErrors
+    @Operation(summary = "Получить сохранённый эталон процесса шага BI")
+    @ApiResponse(responseCode = "200", description = "Сохранённый эталон или пара null")
+    public BiStepReferenceProcessDto getReferenceProcess(@PathVariable("code") String code) {
+        return biStepReferenceProcessService.getByCode(code);
+    }
 
     @GetMapping(value = "/bi-step/{code}")
     @CustomHeaders
