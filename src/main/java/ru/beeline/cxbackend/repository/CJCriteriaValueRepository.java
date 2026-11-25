@@ -1,0 +1,20 @@
+/*
+ * Copyright (c) 2024 PJSC VimpelCom
+ */
+
+package ru.beeline.cxbackend.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
+
+import java.util.List;
+
+@Repository
+public interface CJCriteriaValueRepository extends JpaRepository<CJCriteriaValue, Long> {
+
+    @Query("select distinct v.cjId from CJCriteriaValue v where v.criteriaId = :criteriaId order by v.cjId")
+    List<Long> findCjIdsByCriteriaId(@Param("criteriaId") Integer criteriaId);
+}

@@ -9,7 +9,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ru.beeline.cxbackend.domain.cj.CJCriteria;
 import ru.beeline.cxbackend.dto.CjCriteriaDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
+import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCriteriaRepository;
+import ru.beeline.cxbackend.repository.CJCriteriaValueRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +19,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +29,9 @@ class CJCriteriaServiceTest {
 
     @Mock
     private CJCriteriaRepository criteriaRepository;
+
+    @Mock
+    private CJCriteriaValueRepository criteriaValueRepository;
 
     @InjectMocks
     private CJCriteriaService service;
@@ -129,6 +135,38 @@ class CJCriteriaServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Тело запроса невалидно: обязательные поля отсутствуют или пустые");
         verify(criteriaRepository, never()).save(any());
+    }
+
+    @Test
+    void delete_unusedCriteria() {
+        when(criteriaRepository.existsById(1)).thenReturn(true);
+        when(criteriaValueRepository.findCjIdsByCriteriaId(1)).thenReturn(List.of());
+
+        service.delete(1);
+
+        verify(criteriaRepository).deleteById(1);
+    }
+
+    @Test
+    void delete_missingCriteria_returns404() {
+        when(criteriaRepository.existsById(9)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.delete(9))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Критерий с id = 9 не найден");
+        verify(criteriaRepository, never()).deleteById(anyInt());
+        verify(criteriaValueRepository, never()).findCjIdsByCriteriaId(anyInt());
+    }
+
+    @Test
+    void delete_usedByCj_returns400() {
+        when(criteriaRepository.existsById(1)).thenReturn(true);
+        when(criteriaValueRepository.findCjIdsByCriteriaId(1)).thenReturn(List.of(10L, 12L));
+
+        assertThatThrownBy(() -> service.delete(1))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Значение используется: критерий оценён в CJ: (10, 12)");
+        verify(criteriaRepository, never()).deleteById(anyInt());
     }
 
     private static CjCriteriaDto request(String name,

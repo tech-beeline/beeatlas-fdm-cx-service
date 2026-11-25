@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.beeline.cxbackend.domain.cj.CJCriteria;
 import ru.beeline.cxbackend.dto.CjCriteriaDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
+import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCriteriaRepository;
+import ru.beeline.cxbackend.repository.CJCriteriaValueRepository;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +28,7 @@ public class CJCriteriaService {
     private static final Set<String> ALLOWED_TYPES = Set.of("continuous", "evaluative", "discrete");
 
     private final CJCriteriaRepository criteriaRepository;
+    private final CJCriteriaValueRepository criteriaValueRepository;
 
     @Transactional(readOnly = true)
     public List<CjCriteriaDto> list() {
@@ -76,6 +79,21 @@ public class CJCriteriaService {
         CJCriteria saved = criteriaRepository.save(entity);
         log.info("Критерий CJ сохранён: id={}, name={}", saved.getId(), saved.getName());
         return toDto(saved);
+    }
+
+    @Transactional
+    public void delete(Integer id) {
+        if (!criteriaRepository.existsById(id)) {
+            throw new NotFoundException("Критерий с id = " + id + " не найден");
+        }
+        log.info("Удаление критерия CJ: id={}", id);
+        List<Long> cjIds = criteriaValueRepository.findCjIdsByCriteriaId(id);
+        if (cjIds != null && !cjIds.isEmpty()) {
+            String ids = cjIds.stream().map(String::valueOf).collect(Collectors.joining(", "));
+            throw new BadRequestException("Значение используется: критерий оценён в CJ: (" + ids + ")");
+        }
+        criteriaRepository.deleteById(id);
+        log.info("Критерий CJ удалён: id={}", id);
     }
 
     private void validate(CjCriteriaDto body) {
