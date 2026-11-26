@@ -181,7 +181,9 @@ public class CJController {
                     + "hasDashboard=true — только с непустым dashboardLink. "
                     + "tags — ИЛИ по точным именам тегов; categories — И по id категорий "
                     + "(CJ должен быть связан со всеми переданными; у каждого id раскрываются потомки в дереве). "
-                    + "В каждом элементе items — categories, cjType, cjStatus, dateStartPlan, dateEndPlan, userStory."
+                    + "criticality — мультивыбор grade критерия criticality через запятую (например 3,4) "
+                    + "или none (только без оценки); нельзя смешивать none и grade. "
+                    + "В каждом элементе items — categories, criteria, cjType, cjStatus, dateStartPlan, dateEndPlan, userStory."
     )
     @ApiResponse(
             responseCode = "200",
@@ -204,9 +206,16 @@ public class CJController {
                              @RequestParam(required = false) Boolean hasDashboard,
                              @RequestParam(required = false) List<String> tags,
                              @RequestParam(required = false) List<Long> categories,
+                             @Parameter(
+                                     description = "Фильтр по grade критерия criticality: значения через запятую "
+                                             + "(например 3,4) или none — только неоценённые. "
+                                             + "none нельзя комбинировать с grade."
+                             )
+                             @RequestParam(required = false) String criticality,
                              @RequestParam(required = false) String limit,
                              @RequestParam(required = false) String offset) {
-        return cjService.getAllv3(idProduct, sample, search, bpmn, hasDashboard, tags, categories, limit, offset);
+        return cjService.getAllv3(idProduct, sample, search, bpmn, hasDashboard, tags, categories,
+                criticality, limit, offset);
     }
 
     @ApiStandardErrors

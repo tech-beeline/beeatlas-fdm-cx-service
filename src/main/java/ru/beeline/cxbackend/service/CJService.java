@@ -1171,10 +1171,12 @@ public class CJService {
 
     @Transactional(readOnly = true)
     public CjPageDto getAllv3(Long idProduct, String sample, String search, Boolean bpmn, Boolean hasDashboard,
-                              List<String> tags, List<Long> categories, String limitRaw, String offsetRaw) {
+                              List<String> tags, List<Long> categories, String criticality,
+                              String limitRaw, String offsetRaw) {
         Integer limit = parseLimit(limitRaw);
         int offset = parseOffset(offsetRaw);
-        List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories);
+        CriticalityFilter criticalityFilter = parseCriticalityFilter(criticality);
+        List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories, criticalityFilter);
         List<CJ> page = slice(selected, limit, offset);
         List<CjResponseDtoV2> items = page.stream()
                 .map(this::toListItemV2)
@@ -1190,6 +1192,7 @@ public class CJService {
         dto.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
         dto.setUserStory(cj.getUserStory());
         dto.setCategories(loadCategories(cj.getId()));
+        dto.setCriteria(loadCriteriaListItems(cj.getId()));
         return dto;
     }
 
@@ -1208,7 +1211,8 @@ public class CJService {
     }
 
     private List<CJ> selectV3(Long idProduct, String sample, String search, Boolean bpmn,
-                              Boolean hasDashboard, List<String> tags, List<Long> categories) {
+                              Boolean hasDashboard, List<String> tags, List<Long> categories,
+                              CriticalityFilter criticalityFilter) {
         List<CJ> found = findForListBySearch(search);
         if ("PUBLIC".equals(sample)) {
             found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
@@ -1217,6 +1221,7 @@ public class CJService {
         }
         Set<String> tagFilter = normalizeTagFilter(tags);
         Set<Long> categoryCjIds = resolveCategoryCjIds(categories);
+        Set<Long> criticalityCjIds = resolveCriticalityCjIds(criticalityFilter);
         return found.stream()
                 .filter(cj -> idProduct == null || Objects.equals(cj.getIdProductExt(), idProduct))
                 .filter(cj -> cj.getDeletedDate() == null)
@@ -1224,6 +1229,7 @@ public class CJService {
                 .filter(cj -> matchesHasDashboard(cj, hasDashboard))
                 .filter(cj -> matchesTags(cj, tagFilter))
                 .filter(cj -> matchesCategories(cj, categoryCjIds))
+                .filter(cj -> matchesCriticality(cj, criticalityFilter, criticalityCjIds))
                 .sorted(Comparator.comparing(CJ::getId).reversed())
                 .collect(Collectors.toList());
     }
@@ -1306,13 +1312,7 @@ public class CJService {
         if (values == null || values.isEmpty()) {
             return new ArrayList<>();
         }
-        Set<Integer> criteriaIds = values.stream()
-                .map(CJCriteriaValue::getCriteriaId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        Map<Integer, CJCriteria> criteriaById = cjCriteriaRepository.findAllById(criteriaIds).stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toMap(CJCriteria::getId, c -> c, (a, b) -> a));
+        Map<Integer, CJCriteria> criteriaById = loadCriteriaByIds(values);
         List<CjCriteriaValueCardDto> result = new ArrayList<>();
         for (CJCriteriaValue value : values) {
             CJCriteria criteria = criteriaById.get(value.getCriteriaId());
@@ -1332,6 +1332,138 @@ public class CJService {
                     .build());
         }
         return result;
+    }
+
+    private List<CjCriteriaListItemDto> loadCriteriaListItems(Long cjId) {
+        List<CJCriteriaValue> values = cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(cjId);
+        if (values == null || values.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<Integer, CJCriteria> criteriaById = loadCriteriaByIds(values);
+        List<CjCriteriaListItemDto> result = new ArrayList<>();
+        for (CJCriteriaValue value : values) {
+            CJCriteria criteria = criteriaById.get(value.getCriteriaId());
+            if (criteria == null) {
+                continue;
+            }
+            result.add(CjCriteriaListItemDto.builder()
+                    .id(criteria.getId())
+                    .name(criteria.getName())
+                    .description(criteria.getDescription())
+                    .value(value.getValue())
+                    .grade(value.getGrade() == null ? null : value.getGrade().intValue())
+                    .build());
+        }
+        return result;
+    }
+
+    private Map<Integer, CJCriteria> loadCriteriaByIds(List<CJCriteriaValue> values) {
+        Set<Integer> criteriaIds = values.stream()
+                .map(CJCriteriaValue::getCriteriaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (criteriaIds.isEmpty()) {
+            return Map.of();
+        }
+        return cjCriteriaRepository.findAllById(criteriaIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(CJCriteria::getId, c -> c, (a, b) -> a));
+    }
+
+    private CriticalityFilter parseCriticalityFilter(String criticalityRaw) {
+        if (criticalityRaw == null || criticalityRaw.isBlank()) {
+            return CriticalityFilter.absent();
+        }
+        List<String> tokens = Arrays.stream(criticalityRaw.split(","))
+                .map(String::trim)
+                .filter(token -> !token.isEmpty())
+                .collect(Collectors.toList());
+        if (tokens.isEmpty()) {
+            return CriticalityFilter.absent();
+        }
+
+        CJCriteria criticality = cjCriteriaRepository.findByNameIgnoreCase("criticality")
+                .orElseThrow(() -> new BadRequestException("Критерий criticality не найден"));
+        Integer interval = criticality.getInterval();
+        if (interval == null) {
+            throw new BadRequestException("У критерия не задан interval");
+        }
+
+        boolean hasNone = tokens.stream().anyMatch(token -> "none".equalsIgnoreCase(token));
+        if (hasNone) {
+            if (tokens.size() > 1) {
+                throw new BadRequestException(
+                        "Параметр criticality: none нельзя комбинировать со значениями grade");
+            }
+            return CriticalityFilter.none(criticality.getId());
+        }
+
+        Set<Short> grades = new LinkedHashSet<>();
+        for (String token : tokens) {
+            int grade;
+            try {
+                grade = Integer.parseInt(token);
+            } catch (NumberFormatException e) {
+                throw new BadRequestException(
+                        "Значение критичности должно быть из диапазона 1–" + interval);
+            }
+            if (grade < 1 || grade > interval) {
+                throw new BadRequestException(
+                        "Значение критичности должно быть из диапазона 1–" + interval);
+            }
+            grades.add((short) grade);
+        }
+        return CriticalityFilter.grades(criticality.getId(), grades);
+    }
+
+    private Set<Long> resolveCriticalityCjIds(CriticalityFilter filter) {
+        if (filter == null || filter.mode == CriticalityFilter.Mode.ABSENT) {
+            return null;
+        }
+        if (filter.mode == CriticalityFilter.Mode.NONE) {
+            List<Long> evaluated = cjCriteriaValueRepository.findCjIdsByCriteriaId(filter.criteriaId);
+            return evaluated == null ? Set.of() : new HashSet<>(evaluated);
+        }
+        List<Long> matched = cjCriteriaValueRepository.findCjIdsByCriteriaIdAndGradeIn(
+                filter.criteriaId, filter.grades);
+        return matched == null ? Set.of() : new HashSet<>(matched);
+    }
+
+    private static boolean matchesCriticality(CJ cj, CriticalityFilter filter, Set<Long> criticalityCjIds) {
+        if (filter == null || filter.mode == CriticalityFilter.Mode.ABSENT) {
+            return true;
+        }
+        boolean hasEvaluation = criticalityCjIds != null && criticalityCjIds.contains(cj.getId());
+        if (filter.mode == CriticalityFilter.Mode.NONE) {
+            return !hasEvaluation;
+        }
+        return hasEvaluation;
+    }
+
+    private static final class CriticalityFilter {
+        private enum Mode { ABSENT, NONE, GRADES }
+
+        private final Mode mode;
+        private final Integer criteriaId;
+        private final Set<Short> grades;
+
+        private CriticalityFilter(Mode mode, Integer criteriaId, Set<Short> grades) {
+            this.mode = mode;
+            this.criteriaId = criteriaId;
+            this.grades = grades;
+        }
+
+        private static CriticalityFilter absent() {
+            return new CriticalityFilter(Mode.ABSENT, null, Set.of());
+        }
+
+        private static CriticalityFilter none(Integer criteriaId) {
+            return new CriticalityFilter(Mode.NONE, criteriaId, Set.of());
+        }
+
+        private static CriticalityFilter grades(Integer criteriaId, Set<Short> grades) {
+            return new CriticalityFilter(Mode.GRADES, criteriaId, grades);
+        }
     }
 
     private static boolean matchesBpmn(CJ cj, Boolean bpmn) {
