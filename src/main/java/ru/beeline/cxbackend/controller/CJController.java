@@ -215,8 +215,8 @@ public class CJController {
     @Operation(
             summary = "Получение CJ по id (v2)",
             description = "Возвращает полную CJ (v2) по идентификатору. У каждого biStep — связанные e2e и useCases. "
-                    + "В ответе также categories (id, name, parentId) и атрибуты классификации: "
-                    + "cjType, cjStatus, dateStartPlan, dateEndPlan, userStory.")
+                    + "В ответе также categories (id, name, parentId), criteria (оценки по критериям) и атрибуты классификации: "
+                    + "cjType, cjStatus, dateStartPlan, dateEndPlan, userStory. Без оценок — criteria: [].")
     @ApiResponse(
             responseCode = "200",
             description = "CJ (v2)",

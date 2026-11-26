@@ -73,4 +73,7 @@ public class CJFullDtoV3 {
 
     @Builder.Default
     private List<CjCategoryDto> categories = new ArrayList<>();
+
+    @Builder.Default
+    private List<CjCriteriaValueCardDto> criteria = new ArrayList<>();
 }

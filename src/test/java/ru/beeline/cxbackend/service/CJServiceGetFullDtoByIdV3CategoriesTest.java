@@ -13,6 +13,8 @@ import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.CJFullDtoV3;
 import ru.beeline.cxbackend.dto.CjCategoryDto;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
+import ru.beeline.cxbackend.repository.CJCriteriaRepository;
+import ru.beeline.cxbackend.repository.CJCriteriaValueRepository;
 import ru.beeline.cxbackend.repository.CJRepository;
 import ru.beeline.cxbackend.repository.CJStepRepository;
 import ru.beeline.cxbackend.repository.CJTechOwnerRepository;
@@ -41,6 +43,10 @@ class CJServiceGetFullDtoByIdV3CategoriesTest {
     @Mock
     private CJCategoryRepository cjCategoryRepository;
     @Mock
+    private CJCriteriaValueRepository cjCriteriaValueRepository;
+    @Mock
+    private CJCriteriaRepository cjCriteriaRepository;
+    @Mock
     private ModelMapper modelMapper;
     @Mock
     private BiStepImplementationsService biStepImplementationsService;
@@ -59,6 +65,7 @@ class CJServiceGetFullDtoByIdV3CategoriesTest {
                 category(1L, "Продажи", null),
                 category(3L, "Розница", 1L)
         ));
+        when(cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(7L)).thenReturn(List.of());
         doNothing().when(biStepImplementationsService).enrich(any(CJFullDtoV3.class));
 
         CJFullDtoV3 result = service.getFullDtoByIdV3(7L);
@@ -80,6 +87,7 @@ class CJServiceGetFullDtoByIdV3CategoriesTest {
         when(modelMapper.map(cj, CJFullDtoV3.class)).thenReturn(CJFullDtoV3.builder().id(8L).build());
         when(cjStepRepository.findAllByCjId(8L)).thenReturn(List.of());
         when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(8L)).thenReturn(List.of());
+        when(cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(8L)).thenReturn(List.of());
         doNothing().when(biStepImplementationsService).enrich(any(CJFullDtoV3.class));
 
         CJFullDtoV3 result = service.getFullDtoByIdV3(8L);
@@ -101,6 +109,7 @@ class CJServiceGetFullDtoByIdV3CategoriesTest {
         when(modelMapper.map(cj, CJFullDtoV3.class)).thenReturn(CJFullDtoV3.builder().id(9L).build());
         when(cjStepRepository.findAllByCjId(9L)).thenReturn(List.of());
         when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(9L)).thenReturn(List.of());
+        when(cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(9L)).thenReturn(List.of());
         doNothing().when(biStepImplementationsService).enrich(any(CJFullDtoV3.class));
 
         CJFullDtoV3 result = service.getFullDtoByIdV3(9L);

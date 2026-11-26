@@ -19,6 +19,8 @@ import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
+import ru.beeline.cxbackend.domain.cj.CJCriteria;
+import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
 import ru.beeline.cxbackend.domain.cj.CJLink;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJStep;
@@ -83,6 +85,12 @@ public class CJService {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private CJCriteriaValueRepository cjCriteriaValueRepository;
+
+    @Autowired
+    private CJCriteriaRepository cjCriteriaRepository;
 
     @PostConstruct
     public void initModelMapperMapping() {
@@ -991,9 +999,10 @@ public class CJService {
 
     public CJFullDtoV3 getFullDtoByIdV3(Long id) {
         log.info("getFullDtoByIdV3: начало, cjId={}", id);
-        CJ cj = getById(id);
+        CJ cj = cjRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("CJ с id = " + id + " не найден"));
         if (cj.getDeletedDate() != null) {
-            throw new NotFoundException("CJ with id " + id + " does not exist");
+            throw new NotFoundException("CJ с id = " + id + " не найден");
         }
         Long authorId = cj.getAuthorId();
         Long businessOwnerId = cj.getIdBusinessOwner();
@@ -1058,6 +1067,7 @@ public class CJService {
         cjFullDtoV3.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
         cjFullDtoV3.setUserStory(cj.getUserStory());
         cjFullDtoV3.setCategories(loadCategories(id));
+        cjFullDtoV3.setCriteria(loadCriteriaValues(id));
         biStepImplementationsService.enrich(cjFullDtoV3);
         int biCount = cjFullDtoV3.getSteps() == null ? 0 : cjFullDtoV3.getSteps().stream()
                 .mapToInt(step -> step.getBi() == null ? 0 : step.getBi().size())
@@ -1289,6 +1299,39 @@ public class CJService {
         return categories.stream()
                 .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
                 .collect(Collectors.toList());
+    }
+
+    private List<CjCriteriaValueCardDto> loadCriteriaValues(Long cjId) {
+        List<CJCriteriaValue> values = cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(cjId);
+        if (values == null || values.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Set<Integer> criteriaIds = values.stream()
+                .map(CJCriteriaValue::getCriteriaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, CJCriteria> criteriaById = cjCriteriaRepository.findAllById(criteriaIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(CJCriteria::getId, c -> c, (a, b) -> a));
+        List<CjCriteriaValueCardDto> result = new ArrayList<>();
+        for (CJCriteriaValue value : values) {
+            CJCriteria criteria = criteriaById.get(value.getCriteriaId());
+            if (criteria == null) {
+                continue;
+            }
+            result.add(CjCriteriaValueCardDto.builder()
+                    .id(criteria.getId())
+                    .name(criteria.getName())
+                    .description(criteria.getDescription())
+                    .value(value.getValue())
+                    .grade(value.getGrade() == null ? null : value.getGrade().intValue())
+                    .comment(value.getComment())
+                    .details(value.getDetails())
+                    .evaluatedBy(value.getEvaluatedBy())
+                    .evaluatedAt(value.getEvaluatedAt())
+                    .build());
+        }
+        return result;
     }
 
     private static boolean matchesBpmn(CJ cj, Boolean bpmn) {

@@ -20,4 +20,6 @@ public interface CJCriteriaValueRepository extends JpaRepository<CJCriteriaValue
     List<Long> findCjIdsByCriteriaId(@Param("criteriaId") Integer criteriaId);
 
     Optional<CJCriteriaValue> findByCjIdAndCriteriaId(Long cjId, Integer criteriaId);
+
+    List<CJCriteriaValue> findByCjIdOrderByCriteriaIdAsc(Long cjId);
 }
