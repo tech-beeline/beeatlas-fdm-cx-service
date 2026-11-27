@@ -697,8 +697,8 @@ public class CJService {
 
     @Transactional
     public CjResponseDto patchCJ(CJ cj, CJTagsDto cjDto) {
-        if (!(cj.isBDraft() || cjDto.getBDraft())) {
-            throw new RuntimeException("Не допускается обработка CJ. Обработка возможна, только в статусе черновика");
+        if (!(cj.isBDraft() || Boolean.TRUE.equals(cjDto.getBDraft()))) {
+            throw new ConflictException("Не допускается обработка CJ. Обработка возможна, только в статусе черновика");
         }
         if (Objects.nonNull(cjDto.getBDraft()) && !cjDto.getBDraft() && isCjHaveDraftBI(cj)) {
             throw new RuntimeException("Не допускается публикация CJ. Публикация возможна, с опубликованными шагами BI");

@@ -399,7 +399,7 @@ public class CJController {
         if (currentCJ == null) {
             throw new NotFoundException("CJ с id = " + id + " не найден");
         }
-        if (currentCJ.isBDraft() || cjDto.getBDraft()) {
+        if (currentCJ.isBDraft() || Boolean.TRUE.equals(cjDto.getBDraft())) {
             return ResponseEntity.status(HttpStatus.OK)
                     .header("content-type", MediaType.APPLICATION_JSON_VALUE)
                     .body(cjService.replaceCJ(currentCJ, cjDto));
@@ -441,7 +441,7 @@ public class CJController {
         if (currentCJ == null) {
             throw new NotFoundException("CJ с id = " + id + " не найден");
         }
-        if (currentCJ.isBDraft() || cjDto.getBDraft()) {
+        if (currentCJ.isBDraft() || Boolean.TRUE.equals(cjDto.getBDraft())) {
             return ResponseEntity.ok(cjService.patchCJ(currentCJ, cjDto));
         } else {
             throw new ConflictException("CJ с id = " + id + " находится в статусе Опубликован. Редактирование невозможно.");

@@ -21,6 +21,7 @@ import ru.beeline.cxbackend.dto.CJTagsDto;
 import ru.beeline.cxbackend.dto.CjResponseDto;
 import ru.beeline.cxbackend.dto.LinkDTO;
 import ru.beeline.cxbackend.exception.BadRequestException;
+import ru.beeline.cxbackend.exception.ConflictException;
 import ru.beeline.cxbackend.mapper.BIMapper;
 import ru.beeline.cxbackend.repository.BIInCJStepRepository;
 import ru.beeline.cxbackend.repository.BusinessInteractionRepository;
@@ -233,6 +234,24 @@ class CJServicePatchCJTest {
         verify(cjTypeRepository, never()).existsById(any());
         verify(cjCategoryRelationRepository, never()).findAllByCjId(any());
         verify(cjRepository).save(cj);
+    }
+
+    @Test
+    void publishedWithoutDraft_throws409() {
+        CJ cj = CJ.builder()
+                .id(30L)
+                .name("published")
+                .bDraft(false)
+                .tags(new HashSet<>())
+                .links(new HashSet<>())
+                .build();
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setCategories(List.of());
+
+        assertThatThrownBy(() -> cjService.patchCJ(cj, dto))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Не допускается обработка CJ. Обработка возможна, только в статусе черновика");
     }
 
     @Test
