@@ -33,14 +33,13 @@ import ru.beeline.cxbackend.service.CJCriteriaService;
 import java.util.List;
 
 import static ru.beeline.cxbackend.utils.Constant.USER_ID_HEADER;
-import static ru.beeline.cxbackend.utils.Constant.USER_ROLES_HEADER;
 
 @RestController
 @RequestMapping("/api/cx/v1")
 @RequiredArgsConstructor
 @Tag(name = "CJ Criteria", description = "Справочник критериев CJ и оценка CJ по критериям. "
         + "Просмотр справочника — всем авторизованным. Создание/изменение справочника — администратору. "
-        + "Оценку сохраняет бизнес-владелец или ADMINISTRATOR.")
+        + "Оценку (доступ в fdm-auth) — бизнес-владелец или ADMINISTRATOR.")
 public class CJCriteriaController {
 
     private static final String UPSERT_EXAMPLE = "{\"name\":\"criticality\",\"description\":\"Критичность\","
@@ -130,7 +129,7 @@ public class CJCriteriaController {
     @Operation(
             summary = "Сохранение оценки CJ по критерию",
             description = "Upsert оценки в cj_criteria_values. Методику не считает — сохраняет value/grade/details/comment "
-                    + "как прислал фронт. Менять может бизнес-владелец CJ или ADMINISTRATOR.",
+                    + "как прислал фронт. Доступ (бизнес-владелец / ADMINISTRATOR) проверяет fdm-auth.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     content = @Content(
@@ -150,8 +149,7 @@ public class CJCriteriaController {
             @PathVariable("id") Long cjId,
             @PathVariable Integer criterionId,
             @RequestBody(required = false) CjCriteriaEvaluationRequestDto body,
-            @RequestHeader(USER_ID_HEADER) Long userId,
-            @RequestHeader(value = USER_ROLES_HEADER, required = false) String userRoles) {
-        return ResponseEntity.ok(criteriaEvaluationService.evaluate(cjId, criterionId, body, userId, userRoles));
+            @RequestHeader(USER_ID_HEADER) Long userId) {
+        return ResponseEntity.ok(criteriaEvaluationService.evaluate(cjId, criterionId, body, userId));
     }
 }

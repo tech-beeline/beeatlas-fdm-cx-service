@@ -13,13 +13,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCriteria;
 import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
 import ru.beeline.cxbackend.dto.CjCriteriaEvaluationRequestDto;
 import ru.beeline.cxbackend.dto.CjCriteriaEvaluationResponseDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
-import ru.beeline.cxbackend.exception.ForbiddenException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCriteriaRepository;
 import ru.beeline.cxbackend.repository.CJCriteriaValueRepository;
@@ -54,8 +52,8 @@ class CJCriteriaEvaluationServiceTest {
     private CJCriteriaEvaluationService service;
 
     @Test
-    void evaluate_createsNewValue_forBusinessOwner() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 740955L)));
+    void evaluate_createsNewValue() {
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, 4)));
         when(criteriaValueRepository.findByCjIdAndCriteriaId(10L, 1)).thenReturn(Optional.empty());
         when(criteriaValueRepository.save(any())).thenAnswer(invocation -> {
@@ -65,7 +63,7 @@ class CJCriteriaEvaluationServiceTest {
         });
 
         CjCriteriaEvaluationResponseDto result = service.evaluate(
-                10L, 1, request(new BigDecimal("3.52"), 3), 740955L, "PRODUCT_OWNER");
+                10L, 1, request(new BigDecimal("3.52"), 3), 740955L);
 
         assertThat(result.getCriterion().getId()).isEqualTo(1);
         assertThat(result.getCriterion().getName()).isEqualTo("criticality");
@@ -83,7 +81,7 @@ class CJCriteriaEvaluationServiceTest {
     }
 
     @Test
-    void evaluate_updatesExisting_forAdministrator() {
+    void evaluate_updatesExisting() {
         CJCriteriaValue existing = new CJCriteriaValue();
         existing.setId(5L);
         existing.setCjId(10L);
@@ -91,13 +89,13 @@ class CJCriteriaEvaluationServiceTest {
         existing.setValue(new BigDecimal("1.00"));
         existing.setGrade((short) 1);
 
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, 4)));
         when(criteriaValueRepository.findByCjIdAndCriteriaId(10L, 1)).thenReturn(Optional.of(existing));
         when(criteriaValueRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         CjCriteriaEvaluationResponseDto result = service.evaluate(
-                10L, 1, request(new BigDecimal("4.10"), 4), 999L, "ADMINISTRATOR,PRODUCT_OWNER");
+                10L, 1, request(new BigDecimal("4.10"), 4), 999L);
 
         assertThat(result.getGrade()).isEqualTo(4);
         assertThat(result.getValue()).isEqualByComparingTo("4.10");
@@ -107,69 +105,58 @@ class CJCriteriaEvaluationServiceTest {
 
     @Test
     void evaluate_missingCj_returns404() {
-        when(cjRepository.findById(99L)).thenReturn(Optional.empty());
+        when(cjRepository.existsById(99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.evaluate(99L, 1, request(new BigDecimal("1.00"), 1), 1L, null))
+        assertThatThrownBy(() -> service.evaluate(99L, 1, request(new BigDecimal("1.00"), 1), 1L))
                 .isInstanceOf(NotFoundException.class)
-                .hasMessage("CJ with id 99 does not exist");
+                .hasMessage("CJ с id = 99 не найден");
         verify(criteriaValueRepository, never()).save(any());
     }
 
     @Test
     void evaluate_missingCriteria_returns404() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(99)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.evaluate(10L, 99, request(new BigDecimal("1.00"), 1), 1L, "ADMINISTRATOR"))
+        assertThatThrownBy(() -> service.evaluate(10L, 99, request(new BigDecimal("1.00"), 1), 1L))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Критерий с id = 99 не найден");
         verify(criteriaValueRepository, never()).save(any());
     }
 
     @Test
-    void evaluate_notOwnerNotAdmin_returns403() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
-        when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, 4)));
-
-        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("1.00"), 1), 2L, "PRODUCT_OWNER"))
-                .isInstanceOf(ForbiddenException.class)
-                .hasMessage("Оценивать критичность может только бизнес-владелец сценария");
-        verify(criteriaValueRepository, never()).save(any());
-    }
-
-    @Test
     void evaluate_valueOutOfRange_returns400() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, 4)));
 
-        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("5.01"), 1), 1L, null))
+        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("5.01"), 1), 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Значение коэффициента должно быть в диапазоне 0.00–5.00");
     }
 
     @Test
     void evaluate_gradeOutOfRange_returns400() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, 4)));
 
-        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("1.00"), 5), 1L, null))
+        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("1.00"), 5), 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Значение критерия должно быть в диапазоне 1–4");
     }
 
     @Test
     void evaluate_nullInterval_returns400() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, null)));
 
-        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("1.00"), 1), 1L, null))
+        assertThatThrownBy(() -> service.evaluate(10L, 1, request(new BigDecimal("1.00"), 1), 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("У критерия не задан interval");
     }
 
     @Test
     void evaluate_detailsTooLarge_returns400() {
-        when(cjRepository.findById(10L)).thenReturn(Optional.of(cj(10L, 1L)));
+        when(cjRepository.existsById(10L)).thenReturn(true);
         when(criteriaRepository.findById(1)).thenReturn(Optional.of(criteria(1, 4)));
 
         ObjectNode details = objectMapper.createObjectNode();
@@ -177,16 +164,9 @@ class CJCriteriaEvaluationServiceTest {
         CjCriteriaEvaluationRequestDto body = request(new BigDecimal("1.00"), 1);
         body.setDetails(details);
 
-        assertThatThrownBy(() -> service.evaluate(10L, 1, body, 1L, null))
+        assertThatThrownBy(() -> service.evaluate(10L, 1, body, 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Размер details не должен превышать 16 КБ");
-    }
-
-    private static CJ cj(Long id, Long businessOwner) {
-        CJ cj = new CJ();
-        cj.setId(id);
-        cj.setIdBusinessOwner(businessOwner);
-        return cj;
     }
 
     private static CJCriteria criteria(Integer id, Integer interval) {
