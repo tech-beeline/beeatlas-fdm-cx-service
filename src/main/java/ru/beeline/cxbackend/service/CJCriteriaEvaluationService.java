@@ -11,11 +11,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.beeline.cxbackend.client.UserClient;
+import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCriteria;
 import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
 import ru.beeline.cxbackend.dto.CjCriteriaEvaluationRequestDto;
 import ru.beeline.cxbackend.dto.CjCriteriaEvaluationResponseDto;
+import ru.beeline.cxbackend.dto.UserInfoDto;
 import ru.beeline.cxbackend.exception.BadRequestException;
+import ru.beeline.cxbackend.exception.ForbiddenException;
 import ru.beeline.cxbackend.exception.NotFoundException;
 import ru.beeline.cxbackend.repository.CJCriteriaRepository;
 import ru.beeline.cxbackend.repository.CJCriteriaValueRepository;
@@ -24,6 +28,7 @@ import ru.beeline.cxbackend.repository.CJRepository;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -33,20 +38,29 @@ public class CJCriteriaEvaluationService {
     private static final BigDecimal VALUE_MIN = new BigDecimal("0.00");
     private static final BigDecimal VALUE_MAX = new BigDecimal("5.00");
     private static final int DETAILS_MAX_BYTES = 16 * 1024;
+    private static final String ADMINISTRATOR_ROLE = "ADMINISTRATOR";
+    private static final String FORBIDDEN_MESSAGE =
+            "Оценивать критичность может только бизнес-владелец сценария";
 
     private final CJRepository cjRepository;
     private final CJCriteriaRepository criteriaRepository;
     private final CJCriteriaValueRepository criteriaValueRepository;
+    private final UserClient userClient;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Доступ: бизнес-владелец CJ ({@code id_business_owner}) или ADMINISTRATOR
+     * (роль из fdm-auth по user-id). Gateway {@code user-roles} не использует.
+     */
     @Transactional
     public CjCriteriaEvaluationResponseDto evaluate(Long cjId,
                                                     Integer criterionId,
                                                     CjCriteriaEvaluationRequestDto body,
                                                     Long userId) {
-        if (!cjRepository.existsById(cjId)) {
-            throw new NotFoundException("CJ с id = " + cjId + " не найден");
-        }
+        CJ cj = cjRepository.findById(cjId)
+                .orElseThrow(() -> new NotFoundException("CJ с id = " + cjId + " не найден"));
+        assertCanEvaluate(cj, userId);
+
         CJCriteria criteria = criteriaRepository.findById(criterionId)
                 .orElseThrow(() -> new NotFoundException("Критерий с id = " + criterionId + " не найден"));
 
@@ -71,6 +85,32 @@ public class CJCriteriaEvaluationService {
                 cjId, criterionId, saved.getValue(), saved.getGrade(), userId);
 
         return toResponse(criteria, saved);
+    }
+
+    private void assertCanEvaluate(CJ cj, Long userId) {
+        if (userId != null && userId.equals(cj.getIdBusinessOwner())) {
+            return;
+        }
+        if (isAdministrator(userId)) {
+            return;
+        }
+        throw new ForbiddenException(FORBIDDEN_MESSAGE);
+    }
+
+    private boolean isAdministrator(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        try {
+            UserInfoDto info = userClient.getUserInfo(userId);
+            List<String> roles = info != null ? info.getRoles() : null;
+            return roles != null && roles.stream()
+                    .filter(role -> role != null && !role.isBlank())
+                    .anyMatch(role -> ADMINISTRATOR_ROLE.equalsIgnoreCase(role.trim()));
+        } catch (Exception e) {
+            log.warn("Не удалось получить роли пользователя userId={}: {}", userId, e.getMessage());
+            return false;
+        }
     }
 
     private void validateBody(CjCriteriaEvaluationRequestDto body, CJCriteria criteria) {

@@ -39,7 +39,7 @@ import static ru.beeline.cxbackend.utils.Constant.USER_ID_HEADER;
 @RequiredArgsConstructor
 @Tag(name = "CJ Criteria", description = "Справочник критериев CJ и оценка CJ по критериям. "
         + "Просмотр справочника — всем авторизованным. Создание/изменение справочника — администратору. "
-        + "Оценку (доступ в fdm-auth) — бизнес-владелец или ADMINISTRATOR.")
+        + "Оценку — бизнес-владелец CJ или ADMINISTRATOR (проверка в cx-backend).")
 public class CJCriteriaController {
 
     private static final String UPSERT_EXAMPLE = "{\"name\":\"criticality\",\"description\":\"Критичность\","
@@ -129,7 +129,8 @@ public class CJCriteriaController {
     @Operation(
             summary = "Сохранение оценки CJ по критерию",
             description = "Upsert оценки в cj_criteria_values. Методику не считает — сохраняет value/grade/details/comment "
-                    + "как прислал фронт. Доступ (бизнес-владелец / ADMINISTRATOR) проверяет fdm-auth.",
+                    + "как прислал фронт. Доступ: бизнес-владелец (id_business_owner) или ADMINISTRATOR "
+                    + "(роль из fdm-auth по user-id); иначе 403.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     content = @Content(
