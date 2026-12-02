@@ -4,13 +4,15 @@
 
 package ru.beeline.cxbackend.dto;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.util.List;
 
-@Data
+@Getter
+@Setter
 public class CjBpmnCreateForm {
 
     private String name;
@@ -27,6 +29,7 @@ public class CjBpmnCreateForm {
     private LocalDate dateEndPlan;
     private String userStory;
     private List<Long> categories;
+    private String link;
 
     public void setUser_portrait(String userPortrait) {
         this.userPortrait = userPortrait;

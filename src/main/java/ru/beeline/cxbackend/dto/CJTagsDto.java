@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.Getter;
 
@@ -16,12 +17,16 @@ import java.util.List;
 
 @Data
 @Getter
+@Schema(name = "CJTagsDto", description = "Создание/изменение карточки CJ")
 public class CJTagsDto {
 
+    @Schema(description = "Название CJ", example = "CJ example")
     private String name;
     @JsonProperty("user_portrait")
+    @Schema(description = "Портрет пользователя", example = "portrait")
     private String userPortrait;
 
+    @Schema(description = "Id продукта", example = "10")
     private Long idProduct;
 
     @JsonIgnore
@@ -51,6 +56,11 @@ public class CJTagsDto {
     private LocalDate dateEndPlan;
     private String userStory;
     private List<Long> categories;
+
+    @Schema(description = "Ссылки CJ (документация, БФТ, макеты и т.п.). "
+            + "Create: отсутствует/null/[] — без ссылок. "
+            + "PATCH: отсутствует/null — не менять; [] — удалить все; массив — полная замена.")
+    private List<LinkDTO> link;
 
     @JsonIgnore
     private boolean cjTypeProvided = false;

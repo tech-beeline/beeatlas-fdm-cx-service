@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,7 +48,7 @@ public class CJTypeController {
     @ApiResponse(
             responseCode = "200",
             description = "Список типов",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjTypeDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjTypeDto.class)))
     )
     public ResponseEntity<List<CjTypeDto>> list() {
         return ResponseEntity.ok(typeService.list());
@@ -59,12 +60,18 @@ public class CJTypeController {
     @ApiErrorCodes({400})
     @Operation(
             summary = "Создание типа CJ",
-            description = "Создаёт значение справочника типов CJ. Доступ проверяет сервис авторизации."
+            description = "Создаёт значение справочника типов CJ. Доступ проверяет сервис авторизации.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjTypeCreateRequestDto.class),
+                            examples = @ExampleObject(value = "{\"name\":\"Основной\",\"code\":\"MAIN\"}")))
     )
     @ApiResponse(
             responseCode = "201",
             description = "Тип создан",
-            content = @Content(schema = @Schema(implementation = CjTypeCreateResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjTypeCreateResponseDto.class))
     )
     public ResponseEntity<CjTypeCreateResponseDto> create(
             @RequestBody(required = false) CjTypeCreateRequestDto body) {

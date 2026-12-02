@@ -7,6 +7,7 @@ package ru.beeline.cxbackend.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,7 +48,7 @@ public class CJStatusController {
     @ApiResponse(
             responseCode = "200",
             description = "Список статусов",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CjStatusDto.class)))
+            content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CjStatusDto.class)))
     )
     public ResponseEntity<List<CjStatusDto>> list() {
         return ResponseEntity.ok(statusService.list());
@@ -59,12 +60,18 @@ public class CJStatusController {
     @ApiErrorCodes({400})
     @Operation(
             summary = "Создание статуса CJ",
-            description = "Создаёт значение справочника статусов CJ. Доступ проверяет сервис авторизации."
+            description = "Создаёт значение справочника статусов CJ. Доступ проверяет сервис авторизации.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = false,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CjStatusCreateRequestDto.class),
+                            examples = @ExampleObject(value = "{\"name\":\"В работе\",\"code\":\"IN_PROGRESS\"}")))
     )
     @ApiResponse(
             responseCode = "201",
             description = "Статус создан",
-            content = @Content(schema = @Schema(implementation = CjStatusCreateResponseDto.class))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CjStatusCreateResponseDto.class))
     )
     public ResponseEntity<CjStatusCreateResponseDto> create(
             @RequestBody(required = false) CjStatusCreateRequestDto body) {

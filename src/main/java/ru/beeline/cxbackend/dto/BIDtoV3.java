@@ -21,8 +21,11 @@ public class BIDtoV3 {
     private String uniqueIdent;
     private String name;
     private String descr;
+    @Builder.Default
     private boolean isCommunal = false;
+    @Builder.Default
     private boolean isTarget = false;
+    @Builder.Default
     private boolean isDraft = false;
     private String touchPoints;
     private BIFeelingDto feelings;

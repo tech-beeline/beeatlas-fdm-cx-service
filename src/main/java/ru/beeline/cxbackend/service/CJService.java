@@ -5,6 +5,8 @@
 package ru.beeline.cxbackend.service;
 
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.Converter;
 import org.modelmapper.ModelMapper;
@@ -17,6 +19,9 @@ import ru.beeline.cxbackend.domain.bi.BIInCJStep;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
+import ru.beeline.cxbackend.domain.cj.CJCriteria;
+import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
+import ru.beeline.cxbackend.domain.cj.CJLink;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJStep;
 import ru.beeline.cxbackend.domain.cj.CJTag;
@@ -27,7 +32,7 @@ import ru.beeline.cxbackend.exception.*;
 import ru.beeline.cxbackend.mapper.BIMapper;
 import ru.beeline.cxbackend.repository.*;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -78,6 +83,15 @@ public class CJService {
     @Autowired
     private BiStepImplementationsService biStepImplementationsService;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private CJCriteriaValueRepository cjCriteriaValueRepository;
+
+    @Autowired
+    private CJCriteriaRepository cjCriteriaRepository;
+
     @PostConstruct
     public void initModelMapperMapping() {
         modelMapper.addConverter((Converter<Date, LocalDate>) ctx -> toLocalDate(ctx.getSource()));
@@ -119,6 +133,7 @@ public class CJService {
     @Transactional
     public CjResponseDto createNewCJ(CJTagsDto cj, Long userId) {
         validateBody(cj);
+        validateLinks(cj.getLink());
 
         if (Objects.nonNull(cj.getBusinessOwner()) && !userClient.userExists(cj.getBusinessOwner())) {
             log.warn("cj business owners not found. Id={}", cj.getBusinessOwner());
@@ -145,6 +160,7 @@ public class CJService {
 
         persistTechOwnersIfProvided(newCJ, cj.getTechOwners());
         persistCategoriesIfProvided(newCJ.getId(), cj.getCategories());
+        persistLinks(newCJ, cj.getLink());
 
         log.info("New cj created: " + newCJ);
         return buildCjResponseWithOwners(newCJ);
@@ -223,6 +239,8 @@ public class CJService {
 
     @Transactional
     public CJ createBpmnDraft(CjBpmnCreateForm form, Long userId) {
+        List<LinkDTO> links = parseLinkJson(form.getLink());
+        validateLinks(links);
         validateBpmnCreateForm(form);
 
         CJType type = resolveCjTypeOrNull(form.getCjType());
@@ -253,6 +271,7 @@ public class CJService {
 
         persistTechOwnersIfProvided(newCJ, form.getTechOwners());
         persistCategoriesIfProvided(newCJ.getId(), form.getCategories());
+        persistLinks(newCJ, links);
         return newCJ;
     }
 
@@ -293,7 +312,7 @@ public class CJService {
                 if (categoryId == null) {
                     continue;
                 }
-                if (!cjCategoryRepository.existsById(categoryId)) {
+                if (!cjCategoryRepository.existsByIdAndDeletedDateIsNull(categoryId)) {
                     throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
                 }
             }
@@ -439,7 +458,7 @@ public class CJService {
                 if (categoryId == null) {
                     continue;
                 }
-                if (!cjCategoryRepository.existsById(categoryId)) {
+                if (!cjCategoryRepository.existsByIdAndDeletedDateIsNull(categoryId)) {
                     throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
                 }
             }
@@ -569,6 +588,60 @@ public class CJService {
         }
     }
 
+    List<LinkDTO> parseLinkJson(String linkJson) {
+        if (linkJson == null || linkJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(linkJson, new TypeReference<List<LinkDTO>>() {});
+        } catch (Exception e) {
+            throw new BadRequestException("Некорректный формат поля link");
+        }
+    }
+
+    void validateLinks(List<LinkDTO> links) {
+        if (links == null) {
+            return;
+        }
+        for (LinkDTO link : links) {
+            if (link == null || link.getUrl() == null || link.getUrl().trim().isEmpty()) {
+                throw new BadRequestException("Поле url ссылки не может быть пустым");
+            }
+            String url = link.getUrl().trim();
+            if (url.length() > 4000) {
+                throw new BadRequestException("Длина url ссылки не должна превышать 4000 символов");
+            }
+            if (link.getDescr() != null && link.getDescr().length() > 50) {
+                throw new BadRequestException("Длина descr ссылки не должна превышать 50 символов");
+            }
+        }
+    }
+
+    private void persistLinks(CJ cj, List<LinkDTO> links) {
+        if (links == null || links.isEmpty()) {
+            return;
+        }
+        replaceLinks(cj, links);
+    }
+
+    private void replaceLinks(CJ cj, List<LinkDTO> links) {
+        if (cj.getLinks() == null) {
+            cj.setLinks(new HashSet<>());
+        }
+        cj.getLinks().clear();
+        if (links != null) {
+            for (LinkDTO dto : links) {
+                CJLink entity = CJLink.builder()
+                        .url(dto.getUrl().trim())
+                        .descr(dto.getDescr())
+                        .cj(cj)
+                        .build();
+                cj.getLinks().add(entity);
+            }
+        }
+        cjRepository.save(cj);
+    }
+
     private void persistCategoriesIfProvided(Long cjId, List<Long> categories) {
         if (categories == null || categories.isEmpty()) {
             return;
@@ -624,8 +697,8 @@ public class CJService {
 
     @Transactional
     public CjResponseDto patchCJ(CJ cj, CJTagsDto cjDto) {
-        if (!(cj.isBDraft() || cjDto.getBDraft())) {
-            throw new RuntimeException("Не допускается обработка CJ. Обработка возможна, только в статусе черновика");
+        if (!(cj.isBDraft() || Boolean.TRUE.equals(cjDto.getBDraft()))) {
+            throw new ConflictException("Не допускается обработка CJ. Обработка возможна, только в статусе черновика");
         }
         if (Objects.nonNull(cjDto.getBDraft()) && !cjDto.getBDraft() && isCjHaveDraftBI(cj)) {
             throw new RuntimeException("Не допускается публикация CJ. Публикация возможна, с опубликованными шагами BI");
@@ -647,10 +720,14 @@ public class CJService {
         }
 
         validateProductCjClassificationPatch(cjDto, cj);
+        if (cjDto.getLink() != null) {
+            validateLinks(cjDto.getLink());
+        }
 
         boolean changed = false;
         boolean ownersChanged = false;
         boolean categoriesChanged = false;
+        boolean linksChanged = false;
 
         if (cjDto.getName() != null && !cjDto.getName().equals(cj.getName())) {
             cj.setName(cjDto.getName());
@@ -767,11 +844,16 @@ public class CJService {
             categoriesChanged = true;
         }
 
-        if (!changed && !ownersChanged && !categoriesChanged) {
+        if (cjDto.getLink() != null) {
+            replaceLinks(cj, cjDto.getLink());
+            linksChanged = true;
+        }
+
+        if (!changed && !ownersChanged && !categoriesChanged && !linksChanged) {
             return buildCjResponseWithOwners(cj);
         }
 
-        if (changed || categoriesChanged) {
+        if (changed || categoriesChanged || linksChanged) {
             cj.setLastModifiedDate(new Date(System.currentTimeMillis()));
             cj = cjRepository.save(cj);
         }
@@ -806,7 +888,7 @@ public class CJService {
                 if (categoryId == null) {
                     continue;
                 }
-                if (!cjCategoryRepository.existsById(categoryId)) {
+                if (!cjCategoryRepository.existsByIdAndDeletedDateIsNull(categoryId)) {
                     throw new BadRequestException("Категория с id = " + categoryId + " не найдена");
                 }
             }
@@ -917,9 +999,10 @@ public class CJService {
 
     public CJFullDtoV3 getFullDtoByIdV3(Long id) {
         log.info("getFullDtoByIdV3: начало, cjId={}", id);
-        CJ cj = getById(id);
+        CJ cj = cjRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("CJ с id = " + id + " не найден"));
         if (cj.getDeletedDate() != null) {
-            throw new NotFoundException("CJ with id " + id + " does not exist");
+            throw new NotFoundException("CJ с id = " + id + " не найден");
         }
         Long authorId = cj.getAuthorId();
         Long businessOwnerId = cj.getIdBusinessOwner();
@@ -984,6 +1067,7 @@ public class CJService {
         cjFullDtoV3.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
         cjFullDtoV3.setUserStory(cj.getUserStory());
         cjFullDtoV3.setCategories(loadCategories(id));
+        cjFullDtoV3.setCriteria(loadCriteriaValues(id));
         biStepImplementationsService.enrich(cjFullDtoV3);
         int biCount = cjFullDtoV3.getSteps() == null ? 0 : cjFullDtoV3.getSteps().stream()
                 .mapToInt(step -> step.getBi() == null ? 0 : step.getBi().size())
@@ -1087,10 +1171,12 @@ public class CJService {
 
     @Transactional(readOnly = true)
     public CjPageDto getAllv3(Long idProduct, String sample, String search, Boolean bpmn, Boolean hasDashboard,
-                              List<String> tags, List<Long> categories, String limitRaw, String offsetRaw) {
+                              List<String> tags, List<Long> categories, String criticality,
+                              String limitRaw, String offsetRaw) {
         Integer limit = parseLimit(limitRaw);
         int offset = parseOffset(offsetRaw);
-        List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories);
+        CriticalityFilter criticalityFilter = parseCriticalityFilter(criticality);
+        List<CJ> selected = selectV3(idProduct, sample, search, bpmn, hasDashboard, tags, categories, criticalityFilter);
         List<CJ> page = slice(selected, limit, offset);
         List<CjResponseDtoV2> items = page.stream()
                 .map(this::toListItemV2)
@@ -1106,6 +1192,7 @@ public class CJService {
         dto.setDateEndPlan(toLocalDate(cj.getDateEndPlan()));
         dto.setUserStory(cj.getUserStory());
         dto.setCategories(loadCategories(cj.getId()));
+        dto.setCriteria(loadCriteriaListItems(cj.getId()));
         return dto;
     }
 
@@ -1124,7 +1211,8 @@ public class CJService {
     }
 
     private List<CJ> selectV3(Long idProduct, String sample, String search, Boolean bpmn,
-                              Boolean hasDashboard, List<String> tags, List<Long> categories) {
+                              Boolean hasDashboard, List<String> tags, List<Long> categories,
+                              CriticalityFilter criticalityFilter) {
         List<CJ> found = findForListBySearch(search);
         if ("PUBLIC".equals(sample)) {
             found = found.stream().filter(cj -> !cj.isBDraft()).collect(Collectors.toList());
@@ -1133,6 +1221,7 @@ public class CJService {
         }
         Set<String> tagFilter = normalizeTagFilter(tags);
         Set<Long> categoryCjIds = resolveCategoryCjIds(categories);
+        Set<Long> criticalityCjIds = resolveCriticalityCjIds(criticalityFilter);
         return found.stream()
                 .filter(cj -> idProduct == null || Objects.equals(cj.getIdProductExt(), idProduct))
                 .filter(cj -> cj.getDeletedDate() == null)
@@ -1140,6 +1229,7 @@ public class CJService {
                 .filter(cj -> matchesHasDashboard(cj, hasDashboard))
                 .filter(cj -> matchesTags(cj, tagFilter))
                 .filter(cj -> matchesCategories(cj, categoryCjIds))
+                .filter(cj -> matchesCriticality(cj, criticalityFilter, criticalityCjIds))
                 .sorted(Comparator.comparing(CJ::getId).reversed())
                 .collect(Collectors.toList());
     }
@@ -1194,7 +1284,7 @@ public class CJService {
         }
         while (!queue.isEmpty()) {
             Long parentId = queue.poll();
-            List<Long> children = cjCategoryRepository.findIdsByParentId(parentId);
+            List<Long> children = cjCategoryRepository.findActiveIdsByParentId(parentId);
             if (children == null) {
                 continue;
             }
@@ -1215,6 +1305,165 @@ public class CJService {
         return categories.stream()
                 .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
                 .collect(Collectors.toList());
+    }
+
+    private List<CjCriteriaValueCardDto> loadCriteriaValues(Long cjId) {
+        List<CJCriteriaValue> values = cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(cjId);
+        if (values == null || values.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<Integer, CJCriteria> criteriaById = loadCriteriaByIds(values);
+        List<CjCriteriaValueCardDto> result = new ArrayList<>();
+        for (CJCriteriaValue value : values) {
+            CJCriteria criteria = criteriaById.get(value.getCriteriaId());
+            if (criteria == null) {
+                continue;
+            }
+            result.add(CjCriteriaValueCardDto.builder()
+                    .id(criteria.getId())
+                    .name(criteria.getName())
+                    .description(criteria.getDescription())
+                    .value(value.getValue())
+                    .grade(value.getGrade() == null ? null : value.getGrade().intValue())
+                    .comment(value.getComment())
+                    .details(value.getDetails())
+                    .evaluatedBy(value.getEvaluatedBy())
+                    .evaluatedAt(value.getEvaluatedAt())
+                    .build());
+        }
+        return result;
+    }
+
+    private List<CjCriteriaListItemDto> loadCriteriaListItems(Long cjId) {
+        List<CJCriteriaValue> values = cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(cjId);
+        if (values == null || values.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<Integer, CJCriteria> criteriaById = loadCriteriaByIds(values);
+        List<CjCriteriaListItemDto> result = new ArrayList<>();
+        for (CJCriteriaValue value : values) {
+            CJCriteria criteria = criteriaById.get(value.getCriteriaId());
+            if (criteria == null) {
+                continue;
+            }
+            result.add(CjCriteriaListItemDto.builder()
+                    .id(criteria.getId())
+                    .name(criteria.getName())
+                    .description(criteria.getDescription())
+                    .value(value.getValue())
+                    .grade(value.getGrade() == null ? null : value.getGrade().intValue())
+                    .build());
+        }
+        return result;
+    }
+
+    private Map<Integer, CJCriteria> loadCriteriaByIds(List<CJCriteriaValue> values) {
+        Set<Integer> criteriaIds = values.stream()
+                .map(CJCriteriaValue::getCriteriaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (criteriaIds.isEmpty()) {
+            return Map.of();
+        }
+        return cjCriteriaRepository.findAllById(criteriaIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(CJCriteria::getId, c -> c, (a, b) -> a));
+    }
+
+    private CriticalityFilter parseCriticalityFilter(String criticalityRaw) {
+        if (criticalityRaw == null || criticalityRaw.isBlank()) {
+            return CriticalityFilter.absent();
+        }
+        List<String> tokens = Arrays.stream(criticalityRaw.split(","))
+                .map(String::trim)
+                .filter(token -> !token.isEmpty())
+                .collect(Collectors.toList());
+        if (tokens.isEmpty()) {
+            return CriticalityFilter.absent();
+        }
+
+        CJCriteria criticality = cjCriteriaRepository.findByNameIgnoreCase("criticality")
+                .orElseThrow(() -> new BadRequestException("Критерий criticality не найден"));
+        Integer interval = criticality.getInterval();
+        if (interval == null) {
+            throw new BadRequestException("У критерия не задан interval");
+        }
+
+        boolean hasNone = tokens.stream().anyMatch(token -> "none".equalsIgnoreCase(token));
+        if (hasNone) {
+            if (tokens.size() > 1) {
+                throw new BadRequestException(
+                        "Параметр criticality: none нельзя комбинировать со значениями grade");
+            }
+            return CriticalityFilter.none(criticality.getId());
+        }
+
+        Set<Short> grades = new LinkedHashSet<>();
+        for (String token : tokens) {
+            int grade;
+            try {
+                grade = Integer.parseInt(token);
+            } catch (NumberFormatException e) {
+                throw new BadRequestException(
+                        "Значение критичности должно быть из диапазона 1–" + interval);
+            }
+            if (grade < 1 || grade > interval) {
+                throw new BadRequestException(
+                        "Значение критичности должно быть из диапазона 1–" + interval);
+            }
+            grades.add((short) grade);
+        }
+        return CriticalityFilter.grades(criticality.getId(), grades);
+    }
+
+    private Set<Long> resolveCriticalityCjIds(CriticalityFilter filter) {
+        if (filter == null || filter.mode == CriticalityFilter.Mode.ABSENT) {
+            return null;
+        }
+        if (filter.mode == CriticalityFilter.Mode.NONE) {
+            List<Long> evaluated = cjCriteriaValueRepository.findCjIdsByCriteriaId(filter.criteriaId);
+            return evaluated == null ? Set.of() : new HashSet<>(evaluated);
+        }
+        List<Long> matched = cjCriteriaValueRepository.findCjIdsByCriteriaIdAndGradeIn(
+                filter.criteriaId, filter.grades);
+        return matched == null ? Set.of() : new HashSet<>(matched);
+    }
+
+    private static boolean matchesCriticality(CJ cj, CriticalityFilter filter, Set<Long> criticalityCjIds) {
+        if (filter == null || filter.mode == CriticalityFilter.Mode.ABSENT) {
+            return true;
+        }
+        boolean hasEvaluation = criticalityCjIds != null && criticalityCjIds.contains(cj.getId());
+        if (filter.mode == CriticalityFilter.Mode.NONE) {
+            return !hasEvaluation;
+        }
+        return hasEvaluation;
+    }
+
+    private static final class CriticalityFilter {
+        private enum Mode { ABSENT, NONE, GRADES }
+
+        private final Mode mode;
+        private final Integer criteriaId;
+        private final Set<Short> grades;
+
+        private CriticalityFilter(Mode mode, Integer criteriaId, Set<Short> grades) {
+            this.mode = mode;
+            this.criteriaId = criteriaId;
+            this.grades = grades;
+        }
+
+        private static CriticalityFilter absent() {
+            return new CriticalityFilter(Mode.ABSENT, null, Set.of());
+        }
+
+        private static CriticalityFilter none(Integer criteriaId) {
+            return new CriticalityFilter(Mode.NONE, criteriaId, Set.of());
+        }
+
+        private static CriticalityFilter grades(Integer criteriaId, Set<Short> grades) {
+            return new CriticalityFilter(Mode.GRADES, criteriaId, grades);
+        }
     }
 
     private static boolean matchesBpmn(CJ cj, Boolean bpmn) {

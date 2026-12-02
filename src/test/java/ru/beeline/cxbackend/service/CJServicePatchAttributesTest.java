@@ -83,8 +83,8 @@ class CJServicePatchAttributesTest {
     void happyPath_updatesNameAndCategories() {
         CJ cj = baseCj(10L);
         when(cjRepository.findById(10L)).thenReturn(Optional.of(cj));
-        when(cjCategoryRepository.existsById(1L)).thenReturn(true);
-        when(cjCategoryRepository.existsById(2L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(1L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(2L)).thenReturn(true);
         when(cjCategoryRelationRepository.findAllByCjId(10L)).thenReturn(List.of(relation(10L, 9L)));
 
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
@@ -155,7 +155,7 @@ class CJServicePatchAttributesTest {
     void unknownCategory_400() {
         CJ cj = baseCj(14L);
         when(cjRepository.findById(14L)).thenReturn(Optional.of(cj));
-        when(cjCategoryRepository.existsById(99L)).thenReturn(false);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(99L)).thenReturn(false);
 
         CjAttributesPatchDto dto = new CjAttributesPatchDto();
         dto.setCategories(List.of(99L));

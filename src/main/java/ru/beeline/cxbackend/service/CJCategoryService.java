@@ -20,7 +20,7 @@ import ru.beeline.cxbackend.repository.CJCategoryRepository;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -38,8 +38,7 @@ public class CJCategoryService {
 
     @Transactional(readOnly = true)
     public List<CjCategoryDto> list() {
-        List<CJCategory> categories = new ArrayList<>(categoryRepository.findAll());
-        categories.sort(Comparator.comparing(CJCategory::getId));
+        List<CJCategory> categories = categoryRepository.findByDeletedDateIsNullOrderByIdAsc();
         log.info("Список категорий CJ: всего={}", categories.size());
         return categories.stream()
                 .map(category -> new CjCategoryDto(category.getId(), category.getName(), category.getParentId()))
@@ -48,7 +47,7 @@ public class CJCategoryService {
 
     @Transactional(readOnly = true)
     public List<CjCategoryTreeNodeDto> tree() {
-        List<CJCategory> categories = categoryRepository.findAll();
+        List<CJCategory> categories = categoryRepository.findByDeletedDateIsNullOrderByIdAsc();
         Map<Long, List<CJCategory>> childrenByParent = new HashMap<>();
         List<CJCategory> roots = new ArrayList<>();
         for (CJCategory category : categories) {
@@ -58,9 +57,6 @@ public class CJCategoryService {
                 childrenByParent.computeIfAbsent(category.getParentId(), key -> new ArrayList<>()).add(category);
             }
         }
-        Comparator<CJCategory> byId = Comparator.comparing(CJCategory::getId);
-        roots.sort(byId);
-        childrenByParent.values().forEach(children -> children.sort(byId));
         log.info("Дерево категорий CJ: всего={}, корней={}", categories.size(), roots.size());
 
         Set<Long> visited = new HashSet<>();
@@ -75,33 +71,39 @@ public class CJCategoryService {
     }
 
     @Transactional
-    public Long create(CjCategoryCreateRequestDto body) {
+    public Long create(CjCategoryCreateRequestDto body, Long userId) {
         String name = requireName(body);
-        Long parentId = body.getParentId();
-        log.info("Создание категории CJ: name={}, parentId={}", name, parentId);
-        if (parentId != null && !categoryRepository.existsById(parentId)) {
+        Long parentId = body == null ? null : body.getParentId();
+        log.info("Создание категории CJ: name={}, parentId={}, userId={}", name, parentId, userId);
+        if (parentId != null && !categoryRepository.existsByIdAndDeletedDateIsNull(parentId)) {
             throw new NotFoundException("Родительская категория с id = " + parentId + " не найдена");
         }
-        if (nameExistsOnLevel(name, parentId)) {
+        if (nameExistsOnActiveLevel(name, parentId)) {
             throw new BadRequestException("Категория с названием '" + name + "' уже существует на этом уровне");
         }
 
+        Date now = new Date();
         CJCategory category = new CJCategory();
         category.setName(name);
         category.setParentId(parentId);
+        category.setOwnerId(userId);
+        category.setCreatedDate(now);
+        category.setLastModifiedDate(now);
+        category.setDeletedDate(null);
         Long id = categoryRepository.save(category).getId();
-        log.info("Категория CJ создана: id={}, name={}, parentId={}", id, name, parentId);
+        log.info("Категория CJ создана: id={}, name={}, parentId={}, ownerId={}", id, name, parentId, userId);
         return id;
     }
 
     @Transactional
-    public void update(Long id, CjCategoryUpdateRequestDto body) {
+    public void update(Long id, CjCategoryUpdateRequestDto body, Long userId) {
         if (body == null || (body.getName() == null && body.getParentId() == null)) {
             throw new BadRequestException("Тело запроса не передано");
         }
-        CJCategory category = categoryRepository.findById(id)
+        CJCategory category = categoryRepository.findByIdAndDeletedDateIsNull(id)
                 .orElseThrow(() -> new NotFoundException("Категория с id = " + id + " не найдена"));
-        log.info("Изменение категории CJ: id={}, name={}, parentId={}", id, body.getName(), body.getParentId());
+        log.info("Изменение категории CJ: id={}, name={}, parentId={}, userId={}",
+                id, body.getName(), body.getParentId(), userId);
 
         String name = category.getName();
         Long parentId = category.getParentId();
@@ -114,24 +116,25 @@ public class CJCategoryService {
         if (body.getParentId() != null) {
             parentId = resolveParentId(id, body.getParentId());
         }
-        if (nameTakenByAnother(name, parentId, id)) {
+        if (nameTakenByAnotherActive(name, parentId, id)) {
             throw new BadRequestException("Категория с названием '" + name + "' уже существует на этом уровне");
         }
 
         category.setName(name);
         category.setParentId(parentId);
+        category.setOwnerId(userId);
+        category.setLastModifiedDate(new Date());
         categoryRepository.save(category);
-        log.info("Категория CJ изменена: id={}, name={}, parentId={}", id, name, parentId);
+        log.info("Категория CJ изменена: id={}, name={}, parentId={}, ownerId={}", id, name, parentId, userId);
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!categoryRepository.existsById(id)) {
-            throw new NotFoundException("Категория с id = " + id + " не найдена");
-        }
+        CJCategory category = categoryRepository.findByIdAndDeletedDateIsNull(id)
+                .orElseThrow(() -> new NotFoundException("Категория с id = " + id + " не найдена"));
         log.info("Удаление категории CJ: id={}", id);
 
-        List<CJCategory> children = categoryRepository.findByParentIdOrderByIdAsc(id);
+        List<CJCategory> children = categoryRepository.findByParentIdAndDeletedDateIsNullOrderByIdAsc(id);
         if (children != null && !children.isEmpty()) {
             String names = children.stream().map(CJCategory::getName).collect(Collectors.joining(", "));
             throw new BadRequestException("Категория используется: есть дочерние категории (" + names + ")");
@@ -142,8 +145,9 @@ public class CJCategoryService {
             throw new BadRequestException("Категория используется: есть привязанные CJ (" + ids + ")");
         }
 
-        categoryRepository.deleteById(id);
-        log.info("Категория CJ удалена: id={}", id);
+        category.setDeletedDate(new Date());
+        categoryRepository.save(category);
+        log.info("Категория CJ мягко удалена: id={}, deletedDate={}", id, category.getDeletedDate());
     }
 
     private CjCategoryTreeNodeDto toNode(CJCategory category,
@@ -176,7 +180,7 @@ public class CJCategoryService {
         if (parentId.equals(id) || isDescendant(id, parentId)) {
             throw new BadRequestException("Категория не может быть родителем самой себя или своего потомка");
         }
-        if (!categoryRepository.existsById(parentId)) {
+        if (!categoryRepository.existsByIdAndDeletedDateIsNull(parentId)) {
             throw new NotFoundException("Родительская категория с id = " + parentId + " не найдена");
         }
         return parentId;
@@ -203,18 +207,18 @@ public class CJCategoryService {
         return ids == null ? List.of() : ids;
     }
 
-    private boolean nameExistsOnLevel(String name, Long parentId) {
+    private boolean nameExistsOnActiveLevel(String name, Long parentId) {
         if (parentId == null) {
-            return categoryRepository.existsByNameAndParentIdIsNull(name);
+            return categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNull(name);
         }
-        return categoryRepository.existsByNameAndParentId(name, parentId);
+        return categoryRepository.existsByNameAndParentIdAndDeletedDateIsNull(name, parentId);
     }
 
-    private boolean nameTakenByAnother(String name, Long parentId, Long id) {
+    private boolean nameTakenByAnotherActive(String name, Long parentId, Long id) {
         if (parentId == null) {
-            return categoryRepository.existsByNameAndParentIdIsNullAndIdNot(name, id);
+            return categoryRepository.existsByNameAndParentIdIsNullAndDeletedDateIsNullAndIdNot(name, id);
         }
-        return categoryRepository.existsByNameAndParentIdAndIdNot(name, parentId, id);
+        return categoryRepository.existsByNameAndParentIdAndDeletedDateIsNullAndIdNot(name, parentId, id);
     }
 
     private boolean isBlank(String value) {

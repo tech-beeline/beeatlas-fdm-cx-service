@@ -2,7 +2,7 @@ package ru.beeline.cxbackend.domain.cj;
 
 import lombok.*;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "cj_link", schema = "cx")
@@ -14,6 +14,8 @@ import javax.persistence.*;
 public class CJLink {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "cj_link_id_generator")
+    @SequenceGenerator(name = "cj_link_id_generator", sequenceName = "cj_link_id_seq", allocationSize = 1)
     @Column(name = "id", nullable = false)
     private Integer id;
 

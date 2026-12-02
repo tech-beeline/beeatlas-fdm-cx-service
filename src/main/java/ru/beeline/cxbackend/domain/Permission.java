@@ -11,7 +11,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.List;
 import java.util.Objects;
 
@@ -47,7 +47,7 @@ public class Permission {
 
     @JsonIgnore
     @Schema(hidden = true)
-    @OneToMany(mappedBy = "role")
+    @OneToMany(mappedBy = "permission")
     List<RolePermissions> roles;
 
     public enum PermissionType {

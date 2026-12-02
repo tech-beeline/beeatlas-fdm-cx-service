@@ -32,7 +32,7 @@ import ru.beeline.cxbackend.service.bpmn.BpmnOrderCalculator;
 import ru.beeline.cxbackend.service.bpmn.BpmnOrderUtils;
 import ru.beeline.cxbackend.utils.Utils;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
@@ -380,7 +380,7 @@ public class CJimportFromBpmnService {
                     ru.beeline.cxbackend.domain.bi.BiStep biStep = biStepRepository.saveAndFlush(ru.beeline.cxbackend.domain.bi.BiStep.builder()
                             .name(step.getName())
                             .bi(biOptional)
-                            .uniqueIdent("temp")
+                            .uniqueIdent("temp-" + UUID.randomUUID())
                             .stepType(biStepTypeEnum.get())
                             .bpmnId(step.getId())
                             .orderTree(step.sortKey())
@@ -525,7 +525,7 @@ public class CJimportFromBpmnService {
                                     .name(step.getName())
                                     .bi(biOptional)
                                     .stepType(biStepTypeEnum.get())
-                                    .uniqueIdent("temp")
+                                    .uniqueIdent("temp-" + UUID.randomUUID())
                                     .bpmnId(step.getId())
                                     .orderTree(step.sortKey())
                                     .build());

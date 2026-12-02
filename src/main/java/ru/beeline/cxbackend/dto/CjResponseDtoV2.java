@@ -65,4 +65,6 @@ public class CjResponseDtoV2 {
     private String userStory;
 
     private List<CjCategoryDto> categories = new ArrayList<>();
+
+    private List<CjCriteriaListItemDto> criteria = new ArrayList<>();
 }

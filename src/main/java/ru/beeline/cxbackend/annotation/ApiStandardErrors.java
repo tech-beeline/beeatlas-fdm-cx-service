@@ -18,20 +18,26 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @ApiResponses({
         @ApiResponse(responseCode = "400", description = "Неверные входные данные",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))),
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class))),
         @ApiResponse(responseCode = "401", description = "Требуется аутентификация (на уровне gateway/окружения)",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))),
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class))),
         @ApiResponse(responseCode = "403", description = "Доступ запрещён / отсутствуют обязательные заголовки",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))),
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class))),
         @ApiResponse(responseCode = "404", description = "Ресурс не найден",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))),
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class))),
         @ApiResponse(responseCode = "409", description = "Конфликт данных",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))),
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class))),
         @ApiResponse(responseCode = "422", description = "Невалидная сущность (Unprocessable Entity)",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class))),
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class))),
         @ApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера",
-                content = @Content(schema = @Schema(implementation = ErrorMessageDto.class)))
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ErrorMessageDto.class)))
 })
 public @interface ApiStandardErrors {
 }
-

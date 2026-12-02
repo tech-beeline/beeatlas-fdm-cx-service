@@ -1,6 +1,6 @@
 package ru.beeline.cxbackend.config;
 
-import javax.servlet.ServletException;
+import jakarta.servlet.ServletException;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
 import org.springframework.boot.web.servlet.error.DefaultErrorAttributes;
 import org.springframework.stereotype.Component;

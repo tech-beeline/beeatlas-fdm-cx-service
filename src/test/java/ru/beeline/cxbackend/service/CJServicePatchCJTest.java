@@ -14,11 +14,14 @@ import org.modelmapper.ModelMapper;
 import ru.beeline.cxbackend.client.UserClient;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
+import ru.beeline.cxbackend.domain.cj.CJLink;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJType;
 import ru.beeline.cxbackend.dto.CJTagsDto;
 import ru.beeline.cxbackend.dto.CjResponseDto;
+import ru.beeline.cxbackend.dto.LinkDTO;
 import ru.beeline.cxbackend.exception.BadRequestException;
+import ru.beeline.cxbackend.exception.ConflictException;
 import ru.beeline.cxbackend.mapper.BIMapper;
 import ru.beeline.cxbackend.repository.BIInCJStepRepository;
 import ru.beeline.cxbackend.repository.BusinessInteractionRepository;
@@ -90,8 +93,8 @@ class CJServicePatchCJTest {
         status.setId(1L);
         when(cjTypeRepository.findById(2L)).thenReturn(java.util.Optional.of(type));
         when(cjStatusRepository.findById(1L)).thenReturn(java.util.Optional.of(status));
-        when(cjCategoryRepository.existsById(1L)).thenReturn(true);
-        when(cjCategoryRepository.existsById(2L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(1L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(2L)).thenReturn(true);
         when(cjCategoryRelationRepository.findAllByCjId(10L)).thenReturn(List.of(relation(10L, 9L)));
         when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
         when(cjTechOwnerRepository.findAllByCj_Id(10L)).thenReturn(List.of());
@@ -179,7 +182,7 @@ class CJServicePatchCJTest {
     @Test
     void unknownCategory_400() {
         CJ cj = draftCj(14L);
-        when(cjCategoryRepository.existsById(99L)).thenReturn(false);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(99L)).thenReturn(false);
 
         CJTagsDto dto = new CJTagsDto();
         dto.setCategories(List.of(99L));
@@ -233,12 +236,122 @@ class CJServicePatchCJTest {
         verify(cjRepository).save(cj);
     }
 
+    @Test
+    void publishedWithoutDraft_throws409() {
+        CJ cj = CJ.builder()
+                .id(30L)
+                .name("published")
+                .bDraft(false)
+                .tags(new HashSet<>())
+                .links(new HashSet<>())
+                .build();
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setCategories(List.of());
+
+        assertThatThrownBy(() -> cjService.patchCJ(cj, dto))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Не допускается обработка CJ. Обработка возможна, только в статусе черновика");
+    }
+
+    @Test
+    void absentLink_doesNotTouchLinks() {
+        CJ cj = draftCj(18L);
+        CJLink existing = CJLink.builder().id(1).url("https://old").descr("old").cj(cj).build();
+        cj.getLinks().add(existing);
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+        when(cjTechOwnerRepository.findAllByCj_Id(18L)).thenReturn(List.of());
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setUserPortrait("SME");
+
+        cjService.patchCJ(cj, dto);
+
+        assertThat(cj.getLinks()).containsExactly(existing);
+    }
+
+    @Test
+    void nullLink_doesNotTouchLinks() {
+        CJ cj = draftCj(19L);
+        CJLink existing = CJLink.builder().id(1).url("https://old").cj(cj).build();
+        cj.getLinks().add(existing);
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+        when(cjTechOwnerRepository.findAllByCj_Id(19L)).thenReturn(List.of());
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setUserPortrait("SME");
+        dto.setLink(null);
+
+        cjService.patchCJ(cj, dto);
+
+        assertThat(cj.getLinks()).containsExactly(existing);
+    }
+
+    @Test
+    void emptyLink_clearsAll() {
+        CJ cj = draftCj(20L);
+        cj.getLinks().add(CJLink.builder().id(1).url("https://old").cj(cj).build());
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+        when(cjTechOwnerRepository.findAllByCj_Id(20L)).thenReturn(List.of());
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setLink(List.of());
+
+        cjService.patchCJ(cj, dto);
+
+        assertThat(cj.getLinks()).isEmpty();
+        verify(cjRepository, org.mockito.Mockito.atLeastOnce()).save(cj);
+        assertThat(cj.getLastModifiedDate()).isNotNull();
+    }
+
+    @Test
+    void linkArray_replacesAll() {
+        CJ cj = draftCj(21L);
+        cj.getLinks().add(CJLink.builder().id(1).url("https://old").cj(cj).build());
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+        when(cjTechOwnerRepository.findAllByCj_Id(21L)).thenReturn(List.of());
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setLink(List.of(
+                LinkDTO.builder().url("https://example.com/bfd").descr("БФТ процесса").build(),
+                LinkDTO.builder().url("https://example.com/mock").descr(null).build()
+        ));
+
+        cjService.patchCJ(cj, dto);
+
+        assertThat(cj.getLinks()).hasSize(2);
+        assertThat(cj.getLinks()).extracting(CJLink::getUrl)
+                .containsExactlyInAnyOrder("https://example.com/bfd", "https://example.com/mock");
+        assertThat(cj.getLastModifiedDate()).isNotNull();
+    }
+
+    @Test
+    void invalidLinkOnPatch_400_doesNotChange() {
+        CJ cj = draftCj(22L);
+        CJLink existing = CJLink.builder().id(1).url("https://old").cj(cj).build();
+        cj.getLinks().add(existing);
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setLink(List.of(LinkDTO.builder().url("  ").build()));
+
+        assertThatThrownBy(() -> cjService.patchCJ(cj, dto))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Поле url ссылки не может быть пустым");
+        assertThat(cj.getLinks()).containsExactly(existing);
+        verify(cjRepository, never()).save(any());
+    }
+
     private static CJ draftCj(Long id) {
         return CJ.builder()
                 .id(id)
                 .name("old")
                 .bDraft(true)
                 .tags(new HashSet<>())
+                .links(new HashSet<>())
                 .build();
     }
 

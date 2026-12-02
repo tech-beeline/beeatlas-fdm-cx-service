@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 import ru.beeline.cxbackend.dto.bistep.BiStepUseCaseGroupDto;
 import ru.beeline.cxbackend.dto.project.UseCaseCardDto;
 import ru.beeline.cxbackend.exception.BadGatewayException;
@@ -35,6 +36,23 @@ public class ProjectClient {
                          RestTemplate restTemplate) {
         this.projectServerUrl = projectServerUrl;
         this.restTemplate = restTemplate;
+    }
+
+    public List<UseCaseCardDto> getReferenceUseCasesByCode(String code) {
+        try {
+            var uri = UriComponentsBuilder.fromUriString(projectServerUrl)
+                    .path("/api/v1/use-case/by-code/{code}").encode().buildAndExpand(code).toUri();
+            ResponseEntity<List<UseCaseCardDto>> response = restTemplate.exchange(uri, HttpMethod.GET, null,
+                    new ParameterizedTypeReference<>() {});
+            if (response.getStatusCode() != HttpStatus.OK || response.getBody() == null) {
+                throw new BadGatewayException("Не удалось проверить эталон");
+            }
+            return response.getBody();
+        } catch (HttpClientErrorException.NotFound e) {
+            return List.of();
+        } catch (org.springframework.web.client.RestClientException e) {
+            throw new BadGatewayException("Не удалось проверить эталон", e);
+        }
     }
 
     public List<UseCaseCardDto> getUseCases() {

@@ -11,7 +11,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
+import java.util.Date;
 
 @Builder
 @Getter
@@ -33,4 +34,16 @@ public class CJCategory {
 
     @Column(name = "parent_id")
     private Long parentId;
+
+    @Column(name = "owner_id")
+    private Long ownerId;
+
+    @Column(name = "created_date", nullable = false)
+    private Date createdDate;
+
+    @Column(name = "last_modified_date")
+    private Date lastModifiedDate;
+
+    @Column(name = "deleted_date")
+    private Date deletedDate;
 }

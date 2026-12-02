@@ -9,6 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import ru.beeline.cxbackend.domain.cj.CJ;
 import ru.beeline.cxbackend.domain.cj.CJCategory;
+import ru.beeline.cxbackend.domain.cj.CJCriteria;
+import ru.beeline.cxbackend.domain.cj.CJCriteriaValue;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJTag;
 import ru.beeline.cxbackend.domain.cj.CJType;
@@ -17,12 +19,16 @@ import ru.beeline.cxbackend.dto.CjResponseDtoV2;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.repository.CJCategoryRelationRepository;
 import ru.beeline.cxbackend.repository.CJCategoryRepository;
+import ru.beeline.cxbackend.repository.CJCriteriaRepository;
+import ru.beeline.cxbackend.repository.CJCriteriaValueRepository;
 import ru.beeline.cxbackend.repository.CJRepository;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +56,12 @@ class CJServiceGetAllV3Test {
     private CJCategoryRepository cjCategoryRepository;
 
     @Mock
+    private CJCriteriaRepository cjCriteriaRepository;
+
+    @Mock
+    private CJCriteriaValueRepository cjCriteriaValueRepository;
+
+    @Mock
     private ModelMapper modelMapper;
 
     @InjectMocks
@@ -65,8 +77,9 @@ class CJServiceGetAllV3Test {
             dto.setUniqueIdent(cj.getUniqueIdent());
             return dto;
         });
-        lenient().when(cjCategoryRepository.findIdsByParentId(anyLong())).thenReturn(List.of());
+        lenient().when(cjCategoryRepository.findActiveIdsByParentId(anyLong())).thenReturn(List.of());
         lenient().when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(anyLong())).thenReturn(List.of());
+        lenient().when(cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(anyLong())).thenReturn(List.of());
     }
 
     @Test
@@ -259,8 +272,8 @@ class CJServiceGetAllV3Test {
                 cj(2L, "b", null, false, null),
                 cj(1L, "c", null, false, null)
         ));
-        when(cjCategoryRepository.findIdsByParentId(10L)).thenReturn(List.of());
-        when(cjCategoryRepository.findIdsByParentId(20L)).thenReturn(List.of());
+        when(cjCategoryRepository.findActiveIdsByParentId(10L)).thenReturn(List.of());
+        when(cjCategoryRepository.findActiveIdsByParentId(20L)).thenReturn(List.of());
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
                 .thenAnswer(invocation -> {
                     Collection<Long> ids = invocation.getArgument(0);
@@ -286,8 +299,8 @@ class CJServiceGetAllV3Test {
                 cj(2L, "child-link", null, false, null),
                 cj(1L, "other", null, false, null)
         ));
-        when(cjCategoryRepository.findIdsByParentId(10L)).thenReturn(List.of(11L));
-        when(cjCategoryRepository.findIdsByParentId(11L)).thenReturn(List.of());
+        when(cjCategoryRepository.findActiveIdsByParentId(10L)).thenReturn(List.of(11L));
+        when(cjCategoryRepository.findActiveIdsByParentId(11L)).thenReturn(List.of());
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection()))
                 .thenAnswer(invocation -> {
                     Collection<Long> ids = invocation.getArgument(0);
@@ -349,9 +362,79 @@ class CJServiceGetAllV3Test {
         when(cjRepository.findAllBySearchPattern("%sale%")).thenReturn(List.of(match, wrongTag));
         when(cjCategoryRelationRepository.findCjIdsByCategoryIdIn(anyCollection())).thenReturn(List.of(5L));
 
-        CjPageDto page = page(9L, "PUBLIC", "sale", true, true, List.of("billing"), List.of(7L), null, null);
+        CjPageDto page = page(9L, "PUBLIC", "sale", true, true, List.of("billing"), List.of(7L), null, null, null);
 
         assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(5L);
+    }
+
+    @Test
+    void criticality_gradesFilter_appliesBeforeSlice() {
+        when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(
+                cj(5L, "a", null, false, null),
+                cj(4L, "b", null, false, null),
+                cj(3L, "c", null, false, null)
+        ));
+        when(cjCriteriaRepository.findByNameIgnoreCase("criticality")).thenReturn(Optional.of(criticalityCriteria()));
+        when(cjCriteriaValueRepository.findCjIdsByCriteriaIdAndGradeIn(eq(1), anyCollection()))
+                .thenReturn(List.of(5L, 3L));
+
+        CjPageDto page = page(null, "ALL", "", null, null, null, null, "3,4", "1", "0");
+
+        assertThat(page.getTotal()).isEqualTo(2);
+        assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(5L);
+    }
+
+    @Test
+    void criticality_none_returnsOnlyUnevaluated() {
+        when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(
+                cj(5L, "a", null, false, null),
+                cj(4L, "b", null, false, null)
+        ));
+        when(cjCriteriaRepository.findByNameIgnoreCase("criticality")).thenReturn(Optional.of(criticalityCriteria()));
+        when(cjCriteriaValueRepository.findCjIdsByCriteriaId(1)).thenReturn(List.of(5L));
+
+        CjPageDto page = page(null, "ALL", "", null, null, null, null, "none", null, null);
+
+        assertThat(page.getItems()).extracting(CjResponseDtoV2::getId).containsExactly(4L);
+    }
+
+    @Test
+    void criticality_noneWithGrade_returns400() {
+        when(cjCriteriaRepository.findByNameIgnoreCase("criticality")).thenReturn(Optional.of(criticalityCriteria()));
+
+        assertThatThrownBy(() -> page(null, "ALL", "", null, null, null, null, "none,3", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Параметр criticality: none нельзя комбинировать со значениями grade");
+    }
+
+    @Test
+    void criticality_outOfRange_returns400() {
+        when(cjCriteriaRepository.findByNameIgnoreCase("criticality")).thenReturn(Optional.of(criticalityCriteria()));
+
+        assertThatThrownBy(() -> page(null, "ALL", "", null, null, null, null, "5", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Значение критичности должно быть из диапазона 1–4");
+    }
+
+    @Test
+    void items_includeCriteriaBlock() {
+        when(cjRepository.findAllByNameContainsIgnoreCase("")).thenReturn(List.of(
+                cj(5L, "sale", null, false, null)
+        ));
+        CJCriteriaValue value = new CJCriteriaValue();
+        value.setCjId(5L);
+        value.setCriteriaId(1);
+        value.setValue(new BigDecimal("3.52"));
+        value.setGrade((short) 3);
+        when(cjCriteriaValueRepository.findByCjIdOrderByCriteriaIdAsc(5L)).thenReturn(List.of(value));
+        when(cjCriteriaRepository.findAllById(anyCollection())).thenReturn(List.of(criticalityCriteria()));
+
+        CjPageDto page = page(null, "ALL", "", null, null, null, null, null, null, null);
+
+        assertThat(page.getItems().get(0).getCriteria()).hasSize(1);
+        assertThat(page.getItems().get(0).getCriteria().get(0).getName()).isEqualTo("criticality");
+        assertThat(page.getItems().get(0).getCriteria().get(0).getGrade()).isEqualTo(3);
+        assertThat(page.getItems().get(0).getCriteria().get(0).getValue()).isEqualByComparingTo("3.52");
     }
 
     private CjPageDto page(Long idProduct,
@@ -363,7 +446,32 @@ class CJServiceGetAllV3Test {
                            List<Long> categories,
                            String limit,
                            String offset) {
-        return service.getAllv3(idProduct, sample, search, bpmn, hasDashboard, tags, categories, limit, offset);
+        return page(idProduct, sample, search, bpmn, hasDashboard, tags, categories, null, limit, offset);
+    }
+
+    private CjPageDto page(Long idProduct,
+                           String sample,
+                           String search,
+                           Boolean bpmn,
+                           Boolean hasDashboard,
+                           List<String> tags,
+                           List<Long> categories,
+                           String criticality,
+                           String limit,
+                           String offset) {
+        return service.getAllv3(idProduct, sample, search, bpmn, hasDashboard, tags, categories,
+                criticality, limit, offset);
+    }
+
+    private static CJCriteria criticalityCriteria() {
+        return CJCriteria.builder()
+                .id(1)
+                .name("criticality")
+                .description("Критичность")
+                .type("evaluative")
+                .interval(4)
+                .revers(false)
+                .build();
     }
 
     private static CJ cj(Long id, String name, String uniqueIdent, boolean draft, Long productId) {

@@ -4,11 +4,13 @@
 
 package ru.beeline.cxbackend.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import ru.beeline.cxbackend.client.UserClient;
@@ -17,9 +19,11 @@ import ru.beeline.cxbackend.domain.cj.CJCategory;
 import ru.beeline.cxbackend.domain.cj.CJCategoryRelation;
 import ru.beeline.cxbackend.domain.cj.CJStatus;
 import ru.beeline.cxbackend.domain.cj.CJType;
+import ru.beeline.cxbackend.domain.cj.CJLink;
 import ru.beeline.cxbackend.dto.CJTagsDto;
 import ru.beeline.cxbackend.dto.CjBpmnCreateForm;
 import ru.beeline.cxbackend.dto.CjResponseDto;
+import ru.beeline.cxbackend.dto.LinkDTO;
 import ru.beeline.cxbackend.exception.BadRequestException;
 import ru.beeline.cxbackend.mapper.BIMapper;
 import ru.beeline.cxbackend.repository.BIInCJStepRepository;
@@ -34,6 +38,7 @@ import ru.beeline.cxbackend.repository.CJTechOwnerRepository;
 import ru.beeline.cxbackend.repository.CJTypeRepository;
 
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -78,6 +83,9 @@ class CJServiceCreateCJTest {
     @Mock
     private BiStepImplementationsService biStepImplementationsService;
 
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
+
     @InjectMocks
     private CJService cjService;
 
@@ -89,7 +97,7 @@ class CJServiceCreateCJTest {
         CJStatus status = status(1L, "IN_USE", "В эксплуатации");
         when(cjTypeRepository.findById(2L)).thenReturn(Optional.of(type));
         when(cjStatusRepository.findById(1L)).thenReturn(Optional.of(status));
-        when(cjCategoryRepository.existsById(1L)).thenReturn(true);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(1L)).thenReturn(true);
         when(cjCategoryRelationRepository.findAllByCjId(any())).thenReturn(List.of());
         when(cjTechOwnerRepository.findAllByCj_Id(any())).thenReturn(List.of());
         when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(42L)).thenReturn(List.of(category(1L, "Продажи", null)));
@@ -202,7 +210,7 @@ class CJServiceCreateCJTest {
 
     @Test
     void create_unknownCategory_400() {
-        when(cjCategoryRepository.existsById(99L)).thenReturn(false);
+        when(cjCategoryRepository.existsByIdAndDeletedDateIsNull(99L)).thenReturn(false);
 
         CJTagsDto dto = new CJTagsDto();
         dto.setName("bad category");
@@ -223,6 +231,143 @@ class CJServiceCreateCJTest {
         assertThatThrownBy(() -> cjService.createBpmnDraft(form, 1L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Дата вывода из эксплуатации не может быть раньше даты ввода");
+    }
+
+    @Test
+    void create_withLinks_persistsLinks() {
+        when(cjRepository.saveAndFlush(any(CJ.class))).thenAnswer(inv -> {
+            CJ cj = inv.getArgument(0);
+            cj.setId(50L);
+            if (cj.getLinks() == null) {
+                cj.setLinks(new HashSet<>());
+            }
+            return cj;
+        });
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(cjTechOwnerRepository.findAllByCj_Id(50L)).thenReturn(List.of());
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(50L)).thenReturn(List.of());
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("С ссылками");
+        dto.setLink(List.of(LinkDTO.builder()
+                .url("https://example.com/bfd")
+                .descr("БФТ процесса")
+                .build()));
+
+        cjService.createNewCJ(dto, 1L);
+
+        ArgumentCaptor<CJ> captor = ArgumentCaptor.forClass(CJ.class);
+        verify(cjRepository, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        CJ withLinks = captor.getAllValues().stream()
+                .filter(cj -> cj.getLinks() != null && !cj.getLinks().isEmpty())
+                .findFirst()
+                .orElseThrow();
+        assertThat(withLinks.getLinks()).hasSize(1);
+        CJLink link = withLinks.getLinks().iterator().next();
+        assertThat(link.getUrl()).isEqualTo("https://example.com/bfd");
+        assertThat(link.getDescr()).isEqualTo("БФТ процесса");
+        assertThat(link.getCj()).isSameAs(withLinks);
+    }
+
+    @Test
+    void create_withoutLinks_ok() {
+        when(cjRepository.saveAndFlush(any(CJ.class))).thenAnswer(inv -> {
+            CJ cj = inv.getArgument(0);
+            cj.setId(51L);
+            return cj;
+        });
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(cjTechOwnerRepository.findAllByCj_Id(51L)).thenReturn(List.of());
+        when(cjCategoryRepository.findAllByCjIdOrderByIdAsc(51L)).thenReturn(List.of());
+        when(modelMapper.map(any(CJ.class), eq(CjResponseDto.class))).thenReturn(new CjResponseDto());
+
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("Без ссылок");
+
+        cjService.createNewCJ(dto, 1L);
+
+        ArgumentCaptor<CJ> captor = ArgumentCaptor.forClass(CJ.class);
+        verify(cjRepository, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        assertThat(captor.getAllValues())
+                .allMatch(cj -> cj.getLinks() == null || cj.getLinks().isEmpty());
+    }
+
+    @Test
+    void create_blankLinkUrl_400() {
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("bad link");
+        dto.setLink(List.of(LinkDTO.builder().url("   ").descr("x").build()));
+
+        assertThatThrownBy(() -> cjService.createNewCJ(dto, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Поле url ссылки не может быть пустым");
+        verify(cjRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void create_linkUrlTooLong_400() {
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("bad link");
+        dto.setLink(List.of(LinkDTO.builder().url("x".repeat(4001)).build()));
+
+        assertThatThrownBy(() -> cjService.createNewCJ(dto, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Длина url ссылки не должна превышать 4000 символов");
+        verify(cjRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void create_linkDescrTooLong_400() {
+        CJTagsDto dto = new CJTagsDto();
+        dto.setName("bad link");
+        dto.setLink(List.of(LinkDTO.builder().url("https://ok").descr("d".repeat(51)).build()));
+
+        assertThatThrownBy(() -> cjService.createNewCJ(dto, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Длина descr ссылки не должна превышать 50 символов");
+        verify(cjRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createBpmnDraft_withLinks_persistsLinks() {
+        when(cjRepository.saveAndFlush(any(CJ.class))).thenAnswer(inv -> {
+            CJ cj = inv.getArgument(0);
+            cj.setId(60L);
+            if (cj.getLinks() == null) {
+                cj.setLinks(new HashSet<>());
+            }
+            return cj;
+        });
+        when(cjRepository.save(any(CJ.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CjBpmnCreateForm form = new CjBpmnCreateForm();
+        form.setName("BPMN with links");
+        form.setLink("[{\"url\":\"https://example.com/bfd\",\"descr\":\"БФТ\"}]");
+
+        CJ created = cjService.createBpmnDraft(form, 1L);
+
+        assertThat(created.getLinks()).hasSize(1);
+        assertThat(created.getLinks().iterator().next().getUrl()).isEqualTo("https://example.com/bfd");
+    }
+
+    @Test
+    void createBpmnDraft_invalidLink_doesNotCreate() {
+        CjBpmnCreateForm form = new CjBpmnCreateForm();
+        form.setName("BPMN");
+        form.setLink("[{\"url\":\"\"}]");
+
+        assertThatThrownBy(() -> cjService.createBpmnDraft(form, 1L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Поле url ссылки не может быть пустым");
+        verify(cjRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void parseLinkJson_invalid_400() {
+        assertThatThrownBy(() -> cjService.parseLinkJson("{not-json"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Некорректный формат поля link");
     }
 
     private static CJType type(Long id, String code, String name) {
